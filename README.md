@@ -27,15 +27,23 @@ To build a component from a local clone during development, set its
 `<PKG>_OVERRIDE_SRCDIR` in `local.mk` (not tracked).
 
 
-## Build container
+## Building
 
 Builds run in a container that holds Buildroot's host dependencies and the
-vendor toolchains. CI publishes it as `ghcr.io/vooon/odin-os-builder`; to
-build it locally:
+toolchains. `build.sh` wraps it, with podman or docker:
 
 ```sh
-podman build -t odin-os-builder -f container/Containerfile container
+./build.sh                          # full build of the default board (milkv_duo)
+./build.sh list                     # board configurations
+./build.sh milkv_duo linux-rebuild  # any Buildroot target for a board
+./build.sh shell                    # shell in the container
+./build.sh container                # build the container image locally
 ```
+
+The results are in `output/<board>/images/`: `sdcard.img` for a new card
+and `odin-os-<board>.swu` for updating a running board through its web
+page. Without a local image the script pulls the one CI publishes,
+`ghcr.io/vooon/odin-os-builder`.
 
 ## Getting the tree
 

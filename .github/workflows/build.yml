@@ -39,12 +39,7 @@ jobs:
           key: br-${{ matrix.board }}-${{ github.sha }}
           restore-keys: br-${{ matrix.board }}-
       - name: Build
-        run: |
-          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp \
-            -v "$PWD":/work "$BUILDER" sh -ec '
-              make -C buildroot BR2_EXTERNAL=/work O=/work/output/${{ matrix.board }} ${{ matrix.board }}_defconfig
-              make -C buildroot O=/work/output/${{ matrix.board }}
-            '
+        run: ODIN_RUNTIME=docker ODIN_BUILDER="$BUILDER" ./build.sh ${{ matrix.board }}
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.board }}-images

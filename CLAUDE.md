@@ -34,12 +34,14 @@ details or unpublished third-party material here.
 Builds run in the container, locally and in CI, so both use the same tools.
 
 ```sh
-podman build -t odin-os-builder -f container/Containerfile container
-podman run --rm -it --userns=keep-id -v "$PWD":/work odin-os-builder
-# inside:
-make -C buildroot BR2_EXTERNAL=/work O=/work/output/<board> <board>_defconfig
-make -C buildroot O=/work/output/<board>
+./build.sh                          # default board, full build
+./build.sh <board> [make targets]   # e.g. ./build.sh milkv_duo linux-rebuild
+./build.sh shell                    # shell in the container
+./build.sh container                # build the container image locally
 ```
+
+The script applies `<board>_defconfig` and runs Buildroot with
+`O=output/<board>`. CI calls the same script.
 
 The published image is `ghcr.io/vooon/odin-os-builder`. Toolchains are in
 `/opt/toolchains`; `ODIN_TOOLCHAIN_LINUX` and `ODIN_TOOLCHAIN_ELF` point at
