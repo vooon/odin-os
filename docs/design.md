@@ -134,7 +134,7 @@ the core's pre-standard vector extension depend on them.
 | --- | --- |
 | Build container, CI | working |
 | Root filesystem (minimal, Milk-V Duo) | builds; not booted |
-| `fip.bin` (loader, OpenSBI, U-Boot, no small-core image) | builds for the Milk-V Duo; not booted |
+| `fip.bin` (loader, OpenSBI, U-Boot, no small-core image) | boots on the Milk-V Duo: brings a stock vendor kernel from the SD card up to SSH |
 | Kernel, SD image, A/B layout, RAUC, USB gadget | not started |
 
 How the boot binary is built: Buildroot's own `uboot` and `opensbi`
