@@ -14,6 +14,8 @@ Status: skeleton only, nothing builds yet.
 | `configs/` | One defconfig per board |
 | `board/` | Per-board files: device tree, memory map, SD card layout |
 | `package/` | Packages for the vendor components and our own tools |
+| `container/` | Build container: Buildroot host dependencies and the vendor toolchains |
+| `docs/` | Design and documentation; start with `docs/design.md` |
 
 ## Sources
 
@@ -23,6 +25,17 @@ Sophgo's repositories, fetched at pinned commits:
 
 To build a component from a local clone during development, set its
 `<PKG>_OVERRIDE_SRCDIR` in `local.mk` (not tracked).
+
+
+## Build container
+
+Builds run in a container that holds Buildroot's host dependencies and the
+vendor toolchains. CI publishes it as `ghcr.io/vooon/odin-os-builder`; to
+build it locally:
+
+```sh
+podman build -t odin-os-builder -f container/Containerfile container
+```
 
 ## Getting the tree
 

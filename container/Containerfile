@@ -1,0 +1,31 @@
+# Build environment for odin-os: Buildroot host dependencies plus the vendor
+# toolchains, so that local and CI builds use the same tools.
+FROM docker.io/library/debian:13-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        bc bison build-essential bzip2 ca-certificates cpio curl \
+        device-tree-compiler dosfstools file flex gawk git \
+        libncurses-dev libssl-dev locales mtools patch perl python3 \
+        rsync unzip wget xz-utils zstd \
+    && rm -rf /var/lib/apt/lists/* \
+    && sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen && locale-gen
+ENV LANG=en_US.UTF-8
+
+# Vendor toolchains from sophgo/host-tools at a pinned commit. Only the two
+# RISC-V ones are taken: musl for Linux, bare-metal for the small core.
+ARG HOST_TOOLS_COMMIT=103c66f126fa98fcaa8b54f37fa06f6b293fd074
+RUN git init -q /tmp/host-tools && cd /tmp/host-tools \
+    && git remote add origin https://github.com/sophgo/host-tools.git \
+    && git sparse-checkout set gcc/riscv64-linux-musl-x86_64 gcc/riscv64-elf-x86_64 \
+    && git fetch -q --depth 1 --filter=blob:none origin "$HOST_TOOLS_COMMIT" \
+    && git checkout -q FETCH_HEAD \
+    && mkdir -p /opt/toolchains \
+    && mv gcc/riscv64-linux-musl-x86_64 gcc/riscv64-elf-x86_64 /opt/toolchains/ \
+    && rm -rf /tmp/host-tools
+ENV ODIN_TOOLCHAIN_LINUX=/opt/toolchains/riscv64-linux-musl-x86_64 \
+    ODIN_TOOLCHAIN_ELF=/opt/toolchains/riscv64-elf-x86_64
+
+# Buildroot refuses to run as root.
+RUN useradd -m -u 1000 builder
+USER builder
+WORKDIR /work

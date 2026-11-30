@@ -1,0 +1,128 @@
+# odin-os design
+
+Status: design only. Nothing described here is built or tested yet; items
+marked **Open** are unverified assumptions.
+
+`odin-os` is the runtime environment of the Odin flight controller: boot
+chain, kernel, root filesystem, update system and USB access. The flight
+stack (`odin-fc`: real-time firmware and the Linux-side controller) is a
+separate project that this system carries and updates.
+
+## Hardware model
+
+One Sophgo SoC (CV1800B for early work, SG2002 as the target) with two
+cores that matter here:
+
+- the main core runs Linux: video, vision, radio links, updates;
+- the small core runs the real-time flight firmware and keeps flying if
+  Linux fails. A chip reset stops both, so the system never reboots in
+  flight.
+
+Storage is one SD card. There is one USB port: device mode by default,
+host mode for a USB Wi-Fi module.
+
+## Boot chain
+
+Boot ROM → first-stage loader (DDR setup) → OpenSBI → U-Boot → Linux.
+
+- The first-stage loader, OpenSBI and U-Boot are packed into one initial
+  binary, `fip.bin`. It is not redundant and is expected to change rarely.
+- The loader does not start the small core. `fip.bin` is packed without a
+  small-core image, a case the loader supports.
+- U-Boot selects the active slot, checks the firmware image in it, starts
+  the small core from it, arms the watchdog, and boots the kernel as a FIT
+  image read from its partition.
+- **Open:** whether the boot ROM accepts a GPT card (it looks for
+  `fip.bin` on the first FAT partition); starting the small core from
+  U-Boot has not been tried.
+
+## SD card layout
+
+GPT, in this order:
+
+| Partition | Contents |
+| --- | --- |
+| boot | `fip.bin` |
+| kernel A / B | kernel FIT image |
+| firmware A / B | small-core firmware image |
+| rootfs A / B | read-only root filesystem (squashfs or EROFS) |
+| data | configuration, logs, recordings; grown at first boot |
+
+Only `data` is writable. The U-Boot environment is stored redundantly at
+raw offsets or in its own partitions, not as a file on FAT.
+
+## Updates
+
+- The updater is separate from the flight controller software. A broken
+  controller release must not be able to break updating or rollback.
+- The updater is RAUC with the U-Boot backend. Kernel, firmware and
+  rootfs form one slot group; a bundle carries all three and unchanged
+  slots are skipped.
+- Primary path: connect USB, press "update" in a web app (WebUSB + adb).
+  The board needs no internet connection; a phone is enough in the field.
+  Network updates (`rauc install https://...`) are secondary.
+- Update bundles are published as static files.
+- A new slot is marked good only after a health check that includes the
+  small core. Otherwise the U-Boot try counter falls back to the previous
+  slot. Installing is refused while the aircraft is armed.
+- A "hold" flag disables automatic rollback for debugging a bad slot.
+- **Open:** kernel options RAUC needs on the vendor 5.10 kernel
+  (dm-verity, loop, NBD); adbd version and Windows descriptors; signing
+  policy for USB installs; WebUSB is not available on iOS.
+
+## Contract with the firmware
+
+The OS handles the firmware image without knowing anything about the
+flight stack's internal messaging.
+
+**Image header**, at a fixed offset inside the firmware image, so that the
+running firmware reports the same structure the updater reads from a slot:
+
+| Field | Purpose |
+| --- | --- |
+| magic | identifies the header and its structure version |
+| header size | lets an older reader skip fields it does not know |
+| version, commit, branch, build date | build identity |
+| modified-tree flag | marks a development build |
+| board codename and revision | refuse an image built for another board |
+| load address | the small-core memory region differs per board |
+| image size | |
+| SHA-256 of the image after the header | detects corruption |
+
+The checksum guards against corruption only; authenticity comes from the
+RAUC bundle signature. The board codename is the same string RAUC uses as
+its `compatible`.
+
+**Commands provided by the flight stack**, called by the updater:
+
+- health: is the firmware running correctly (used to mark a slot good);
+- build: which firmware build is loaded;
+- safe to restart: never while armed.
+
+Loading an image into the small core's memory and resetting that core is
+a platform mechanism and lives here, in `odin-os`; it asks the flight
+stack for permission first. A reload without reboot is for development.
+
+**Open:** where a board reads its own codename from (device tree on
+development boards; straps or a value written at assembly on a custom
+board); whether a running small core can be reset and restarted while
+Linux keeps running.
+
+## Sources
+
+| Component | Repository | Branch |
+| --- | --- | --- |
+| Kernel | `vooon/odin-linux` (fork of `sophgo/linux_5.10`) | `odin-5.10` |
+| U-Boot | `vooon/odin-u-boot` (fork of `sophgo/u-boot-2021.10`) | `odin-2021.10` |
+| First-stage loader | `vooon/odin-fsbl` (fork of `sophgo/fsbl`) | `odin-dev` |
+| FreeRTOS support | `vooon/odin-freertos` (fork of `sophgo/freertos`) | `odin-dev` |
+| Buildroot | upstream LTS release, submodule | |
+
+In each fork `sg200x-dev` mirrors Sophgo's releases unchanged. Other
+vendor components are fetched from Sophgo's repositories at pinned commits
+without a fork. Sophgo's repositories contain no Milk-V Duo board files;
+device trees and memory maps for those boards live in `board/` here.
+
+The toolchains are the vendor's (GCC 10.2 for RISC-V, musl for Linux and
+bare-metal for the small core), because the vendor's binary libraries and
+the core's pre-standard vector extension depend on them.

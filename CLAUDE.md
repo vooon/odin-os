@@ -1,0 +1,62 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## What this is
+
+`odin-os` is the runtime environment of the Odin flight controller: a
+Buildroot external tree (`BR2_EXTERNAL`, name `ODIN`) for Sophgo CV1800B and
+SG2002 boards. It produces the boot binary, kernel, root filesystem, SD card
+image and update bundles. The flight stack is a separate project (`odin-fc`).
+
+Read `docs/design.md` first. It is the design of the boot chain, SD layout,
+update system and the contract with the firmware, with open questions marked.
+
+This repository is public. Do not put bench notes, credentials, personal
+details or unpublished third-party material here.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `buildroot/` | Upstream Buildroot, submodule pinned to an LTS tag. Never edit it; bump the tag instead |
+| `configs/` | One `<board>_defconfig` per board |
+| `board/<board>/` | Device tree, memory map, SD layout, overlays |
+| `package/` | Our packages: vendor components and our own tools |
+| `container/` | Build container: Buildroot host dependencies and the vendor toolchains |
+| `docs/` | Public documentation of the OS |
+
+## Building
+
+Builds run in the container, locally and in CI, so both use the same tools.
+
+```sh
+podman build -t odin-os-builder -f container/Containerfile container
+podman run --rm -it --userns=keep-id -v "$PWD":/work odin-os-builder
+# inside:
+make -C buildroot BR2_EXTERNAL=/work O=/work/output/<board> <board>_defconfig
+make -C buildroot O=/work/output/<board>
+```
+
+The published image is `ghcr.io/vooon/odin-os-builder`. Toolchains are in
+`/opt/toolchains`; `ODIN_TOOLCHAIN_LINUX` and `ODIN_TOOLCHAIN_ELF` point at
+them.
+
+To build a component from a local clone, set `<PKG>_OVERRIDE_SRCDIR` in
+`local.mk` (not tracked) and pass `BR2_PACKAGE_OVERRIDE_FILE` to it.
+
+## Rules
+
+- Kernel, U-Boot, loader and FreeRTOS changes go into their fork
+  repositories (see `docs/design.md`, "Sources"), not into patches here.
+  Packages here pin a commit of the fork.
+- Do not fork or patch Buildroot itself; override in `package/`.
+- Recipes and scripts are GPL-2.0-or-later. A directory holding a separate
+  program states its own licence. Use SPDX headers in new files.
+- Record whether a statement is built and tested, read from source, or an
+  assumption. Keep `docs/design.md` current: replace superseded statements,
+  do not append to them.
+- The update path must stay independent of the flight stack: nothing in the
+  updater may depend on the controller or on the message schema.
+- Never write to a board's flash, and do not rewrite an SD card, without the
+  owner's explicit go-ahead.
