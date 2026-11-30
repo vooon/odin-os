@@ -33,17 +33,18 @@ Boot ROM → first-stage loader (DDR setup) → OpenSBI → U-Boot → Linux.
 - U-Boot selects the active slot, checks the firmware image in it, starts
   the small core from it, arms the watchdog, and boots the kernel as a FIT
   image read from its partition.
-- **Open:** whether the boot ROM accepts a GPT card (it looks for
-  `fip.bin` on the first FAT partition); starting the small core from
-  U-Boot has not been tried.
+- The boot ROM reads only the MBR: tested on the Milk-V Duo, a pure GPT
+  card does not boot. The card therefore carries a hybrid MBR with one
+  entry for the FAT boot partition; U-Boot and Linux use the GPT.
+- **Open:** starting the small core from U-Boot has not been tried.
 
 ## SD card layout
 
-GPT, in this order:
+GPT with a hybrid MBR entry for the boot partition, in this order:
 
 | Partition | Contents |
 | --- | --- |
-| boot | `fip.bin` |
+| boot (FAT, also listed in the MBR) | `fip.bin` |
 | kernel A / B | kernel FIT image |
 | firmware A / B | small-core firmware image |
 | rootfs A / B | read-only root filesystem (squashfs or EROFS) |
@@ -133,9 +134,9 @@ the core's pre-standard vector extension depend on them.
 | Part | State |
 | --- | --- |
 | Build container, CI | working |
-| Root filesystem (minimal, Milk-V Duo) | builds; not booted |
 | `fip.bin` (loader, OpenSBI, U-Boot, no small-core image) | boots on the Milk-V Duo: brings a stock vendor kernel from the SD card up to SSH |
-| Kernel, SD image, A/B layout, RAUC, USB gadget | not started |
+| Root filesystem on the board | boots to a login prompt on the Milk-V Duo from a hand-made hybrid GPT test card, still with a stock vendor kernel |
+| Kernel, SD image generation, A/B layout, RAUC, USB gadget | not started |
 
 How the boot binary is built: Buildroot's own `uboot` and `opensbi`
 packages build our U-Boot fork and Sophgo's OpenSBI; `package/odin-fsbl`
