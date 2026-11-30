@@ -57,20 +57,28 @@ raw offsets or in its own partitions, not as a file on FAT.
 
 - The updater is separate from the flight controller software. A broken
   controller release must not be able to break updating or rollback.
-- The updater is RAUC with the U-Boot backend. Kernel, firmware and
-  rootfs form one slot group; a bundle carries all three and unchanged
-  slots are skipped.
-- Primary path: connect USB, press "update" in a web app (WebUSB + adb).
-  The board needs no internet connection; a phone is enough in the field.
-  Network updates (`rauc install https://...`) are secondary.
+- The updater is SWUpdate. It needs no signature, has a small web server
+  with an upload page, and writes an upload straight into the inactive
+  slot. Kernel, firmware and rootfs form one slot group. The U-Boot
+  variables it sets are the ones the boot script reads (`BOOT_ORDER`,
+  `BOOT_A_LEFT`, `BOOT_B_LEFT`).
+- Primary path: connect USB and open the board's web page. The USB port
+  is a network device (NCM) plus MTP for the data partition; the board
+  hands the host an address with a one-client DHCP server. SSH on that
+  network is the console. The board needs no internet connection.
+- The same web page is reachable over Wi-Fi when the board is on a
+  network. An agent of our own may later replace or sit beside
+  SWUpdate's page (captive portal, status, logs).
 - Update bundles are published as static files.
 - A new slot is marked good only after a health check that includes the
   small core. Otherwise the U-Boot try counter falls back to the previous
   slot. Installing is refused while the aircraft is armed.
 - A "hold" flag disables automatic rollback for debugging a bad slot.
-- **Open:** kernel options RAUC needs on the vendor 5.10 kernel
-  (dm-verity, loop, NBD); adbd version and Windows descriptors; signing
-  policy for USB installs; WebUSB is not available on iOS.
+- **Open:** SWUpdate is not integrated yet; how phones treat a USB
+  network device; whether updates should be signed after all.
+- Dropped: RAUC (insists on signed bundles, heavier dependencies) and
+  adb (no current daemon builds on the vendor toolchain; the 2013 one in
+  Buildroot does not work with current hosts).
 
 ## Contract with the firmware
 
@@ -91,9 +99,9 @@ running firmware reports the same structure the updater reads from a slot:
 | image size | |
 | SHA-256 of the image after the header | detects corruption |
 
-The checksum guards against corruption only; authenticity comes from the
-RAUC bundle signature. The board codename is the same string RAUC uses as
-its `compatible`.
+The checksum guards against corruption only; updates are not signed at
+present. The board codename is the same string the update description
+uses for hardware compatibility.
 
 **Commands provided by the flight stack**, called by the updater:
 
@@ -136,7 +144,10 @@ the core's pre-standard vector extension depend on them.
 | Build container, CI | working |
 | `fip.bin` (loader, OpenSBI, U-Boot, no small-core image) | boots on the Milk-V Duo: brings a stock vendor kernel from the SD card up to SSH |
 | Root filesystem on the board | boots to a login prompt on the Milk-V Duo from a hand-made hybrid GPT test card, still with a stock vendor kernel |
-| Kernel, SD image generation, A/B layout, RAUC, USB gadget | not started |
+| Kernel from `odin-linux`, SD image generation | works on the Milk-V Duo |
+| A/B slots in U-Boot (attempt counters, fallback) | works; slots written by hand so far |
+| USB gadget: network + MTP, SSH | network and SSH work; MTP enumerates, not load-tested |
+| SWUpdate, health check, small-core start | not started |
 
 How the boot binary is built: Buildroot's own `uboot` and `opensbi`
 packages build our U-Boot fork and Sophgo's OpenSBI; `package/odin-fsbl`

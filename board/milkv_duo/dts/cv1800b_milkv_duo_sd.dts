@@ -41,3 +41,11 @@
 	model = "Milk-V Duo";
 };
 
+
+/*
+ * Odin: the vendor reserves 26.8 MB of the 64 MB for video buffers (ION).
+ * This board runs no camera pipeline, so most of that goes back to Linux.
+ */
+&ion_reserved {
+	size = <0x0 0x400000>;
+};

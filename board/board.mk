@@ -18,3 +18,10 @@ endef
 UBOOT_POST_PATCH_HOOKS += ODIN_UBOOT_COPY_BOARD_FILES
 
 endif
+
+# The kernel takes the same device tree sources and memory map.
+define ODIN_LINUX_COPY_BOARD_FILES
+	cp $(ODIN_CHIP_DIR)/dts/*.dtsi $(ODIN_BOARD_DIR)/dts/*.dts* $(@D)/arch/riscv/boot/dts/cvitek/
+	cp $(ODIN_BOARD_DIR)/cvi_board_memmap.h $(@D)/scripts/dtc/include-prefixes/
+endef
+LINUX_POST_PATCH_HOOKS += ODIN_LINUX_COPY_BOARD_FILES

@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Kernel image for one slot: kernel and device tree. */
+/dts-v1/;
+
+/ {
+	description = "Odin OS kernel, Milk-V Duo";
+	#address-cells = <2>;
+
+	images {
+		kernel-1 {
+			description = "Linux";
+			data = /incbin/("./Image.lzma");
+			type = "kernel";
+			arch = "riscv";
+			os = "linux";
+			compression = "lzma";
+			load = <0x0 0x80200000>;
+			entry = <0x0 0x80200000>;
+			hash-1 {
+				algo = "sha256";
+			};
+		};
+
+		fdt-cv1800b_milkv_duo_sd {
+			description = "device tree";
+			data = /incbin/("./cv1800b_milkv_duo_sd.dtb");
+			type = "flat_dt";
+			arch = "riscv";
+			compression = "none";
+			hash-1 {
+				algo = "sha256";
+			};
+		};
+	};
+
+	configurations {
+		default = "config-cv1800b_milkv_duo_sd";
+
+		config-cv1800b_milkv_duo_sd {
+			description = "Milk-V Duo";
+			kernel = "kernel-1";
+			fdt = "fdt-cv1800b_milkv_duo_sd";
+		};
+	};
+};

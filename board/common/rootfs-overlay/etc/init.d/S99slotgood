@@ -1,0 +1,19 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+#
+# Reaching this point counts as a good boot: give the running slot its
+# attempts back. A real health check, including the small core, is to
+# replace this.
+
+case "$1" in
+start)
+	slot=$(sed -n 's/.*rauc\.slot=\([AB]\).*/\1/p' /proc/cmdline)
+	[ -n "$slot" ] || exit 0
+	printf 'Marking slot %s good: ' "$slot"
+	if [ "$(fw_printenv -n BOOT_${slot}_LEFT 2>/dev/null)" = 3 ] || fw_setenv BOOT_${slot}_LEFT 3; then
+		echo OK
+	else
+		echo FAIL
+	fi
+	;;
+esac

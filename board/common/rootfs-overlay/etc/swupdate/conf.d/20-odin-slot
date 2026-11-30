@@ -1,0 +1,5 @@
+# Install into the slot the system is not running from.
+case "$(sed -n 's/.*rauc\.slot=\([AB]\).*/\1/p' /proc/cmdline)" in
+A) SWUPDATE_ARGS="$SWUPDATE_ARGS -e stable,slot-b" ;;
+B) SWUPDATE_ARGS="$SWUPDATE_ARGS -e stable,slot-a" ;;
+esac

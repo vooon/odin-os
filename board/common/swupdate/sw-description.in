@@ -1,0 +1,31 @@
+/* Update description for SWUpdate. Partition numbers as in genimage.cfg.
+ * The running system asks for the slot it is not running from
+ * (see /etc/swupdate/conf.d/20-odin-slot). */
+software =
+{
+	version = "@VERSION@";
+	description = "Odin OS for @BOARD@";
+
+	stable = {
+		slot-a: {
+			images: (
+				{ filename = "kernel.itb"; device = "/dev/mmcblk0p3"; type = "raw"; installed-directly = true; },
+				{ filename = "rootfs.squashfs"; device = "/dev/mmcblk0p7"; type = "raw"; installed-directly = true; }
+			);
+			bootenv: (
+				{ name = "BOOT_ORDER"; value = "A B"; },
+				{ name = "BOOT_A_LEFT"; value = "3"; }
+			);
+		};
+		slot-b: {
+			images: (
+				{ filename = "kernel.itb"; device = "/dev/mmcblk0p4"; type = "raw"; installed-directly = true; },
+				{ filename = "rootfs.squashfs"; device = "/dev/mmcblk0p8"; type = "raw"; installed-directly = true; }
+			);
+			bootenv: (
+				{ name = "BOOT_ORDER"; value = "B A"; },
+				{ name = "BOOT_B_LEFT"; value = "3"; }
+			);
+		};
+	};
+}
