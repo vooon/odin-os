@@ -73,8 +73,15 @@ raw offsets or in its own partitions, not as a file on FAT.
 - A new slot is marked good only after a health check that includes the
   small core. Otherwise the U-Boot try counter falls back to the previous
   slot. Installing is refused while the aircraft is armed.
+- No update in the air: our own agent serves the web page and refuses an
+  upload, and a reboot, while the small core reports "armed". SWUpdate
+  then runs without its own web server and takes the upload from the
+  agent. A command reports the small-core status for scripts and people.
+  Access over SSH is not gated: it is a bench tool. Until the agent
+  exists, SWUpdate's stock page on port 8080 is the update path and
+  nothing is gated.
 - A "hold" flag disables automatic rollback for debugging a bad slot.
-- **Open:** SWUpdate is not integrated yet; how phones treat a USB
+- **Open:** how phones treat a USB
   network device; whether updates should be signed after all.
 - Dropped: RAUC (insists on signed bundles, heavier dependencies) and
   adb (no current daemon builds on the vendor toolchain; the 2013 one in
@@ -145,9 +152,10 @@ the core's pre-standard vector extension depend on them.
 | `fip.bin` (loader, OpenSBI, U-Boot, no small-core image) | boots on the Milk-V Duo: brings a stock vendor kernel from the SD card up to SSH |
 | Root filesystem on the board | boots to a login prompt on the Milk-V Duo from a hand-made hybrid GPT test card, still with a stock vendor kernel |
 | Kernel from `odin-linux`, SD image generation | works on the Milk-V Duo |
-| A/B slots in U-Boot (attempt counters, fallback) | works; slots written by hand so far |
+| A/B slots in U-Boot (attempt counters, fallback) | works |
 | USB gadget: network + MTP, SSH | network and SSH work; MTP enumerates, not load-tested |
-| SWUpdate, health check, small-core start | not started |
+| SWUpdate: upload on the web page, A/B switch, reboot | works |
+| Health check, small-core start | not started |
 
 How the boot binary is built: Buildroot's own `uboot` and `opensbi`
 packages build our U-Boot fork and Sophgo's OpenSBI; `package/odin-fsbl`

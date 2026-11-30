@@ -1,0 +1,4 @@
+# The SoC has no hardware random number generator the kernel knows of, and
+# without a saved seed the kernel pool takes about 80 s to initialise;
+# SSH logins block until then. Keep the seed on the data partition.
+SEEDRNG_ARGS="-d /data/seedrng"
