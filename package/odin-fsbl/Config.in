@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+config BR2_PACKAGE_ODIN_FSBL
+	bool "odin-fsbl (first-stage loader and fip.bin)"
+	depends on BR2_TARGET_UBOOT
+	depends on BR2_TARGET_OPENSBI
+	help
+	  Sophgo's first-stage loader. Building it also packs fip.bin,
+	  the boot binary read by the boot ROM: the loader itself, DDR
+	  parameters, OpenSBI and U-Boot. No small-core image is
+	  included; U-Boot starts the small core.
+
+	  https://github.com/vooon/odin-fsbl
+
+if BR2_PACKAGE_ODIN_FSBL
+
+config BR2_PACKAGE_ODIN_FSBL_CHIP_ARCH
+	string "Chip family"
+	default "cv180x"
+	help
+	  cv180x for the CV1800B, cv181x for the SG2002.
+
+config BR2_PACKAGE_ODIN_FSBL_DDR_CFG
+	string "DDR configuration"
+	default "ddr2_1333_x16"
+	help
+	  Name of the DDR configuration in plat/<chip>/ddr/ddr_config.
+
+endif

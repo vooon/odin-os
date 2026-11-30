@@ -1,6 +1,7 @@
 # odin-os design
 
-Status: design only. Nothing described here is built or tested yet; items
+Status: mostly design. What exists is stated under "Implementation
+status" at the end; everything else is not built or tested, and items
 marked **Open** are unverified assumptions.
 
 `odin-os` is the runtime environment of the Odin flight controller: boot
@@ -126,3 +127,19 @@ device trees and memory maps for those boards live in `board/` here.
 The toolchains are the vendor's (GCC 10.2 for RISC-V, musl for Linux and
 bare-metal for the small core), because the vendor's binary libraries and
 the core's pre-standard vector extension depend on them.
+
+## Implementation status
+
+| Part | State |
+| --- | --- |
+| Build container, CI | working |
+| Root filesystem (minimal, Milk-V Duo) | builds; not booted |
+| `fip.bin` (loader, OpenSBI, U-Boot, no small-core image) | builds for the Milk-V Duo; not booted |
+| Kernel, SD image, A/B layout, RAUC, USB gadget | not started |
+
+How the boot binary is built: Buildroot's own `uboot` and `opensbi`
+packages build our U-Boot fork and Sophgo's OpenSBI; `package/odin-fsbl`
+builds the loader and packs `fip.bin`. The vendor sources have no board
+support of their own, so `board/board.mk` copies the board's device tree,
+memory map header and U-Boot board files into the source trees first.
+`patches/` holds patches for components we do not fork.

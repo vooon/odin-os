@@ -22,6 +22,9 @@ details or unpublished third-party material here.
 | `buildroot/` | Upstream Buildroot, submodule pinned to an LTS tag. Never edit it; bump the tag instead |
 | `configs/` | One `<board>_defconfig` per board |
 | `board/<board>/` | Device tree, memory map, SD layout, overlays |
+| `board/common/<chip>/` | Files shared by all boards of a chip family |
+| `board/board.mk` | Hooks that copy board files into the bootloader sources before they build |
+| `patches/<package>/` | Patches for components we do not fork (Buildroot global patch directory) |
 | `package/` | Our packages: vendor components and our own tools |
 | `container/` | Build container: Buildroot host dependencies and the vendor toolchains |
 | `docs/` | Public documentation of the OS |
