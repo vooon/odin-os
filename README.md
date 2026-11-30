@@ -29,3 +29,16 @@ To build a component from a local clone during development, set its
 ```sh
 git clone --recurse-submodules --shallow-submodules <this repo>
 ```
+
+## Licence
+
+The Buildroot recipes, configuration and scripts in this repository are
+licensed under the GNU General Public License, version 2 or (at your option)
+any later version; see `LICENSE`. As in Buildroot itself, this covers the
+build recipes and not the software they build: each package keeps its own
+licence, and a patch to a package is under that package's licence. A
+directory holding a separate program may state a different licence in its
+own files.
+
+Please also read `ETHICAL_USE.md`: a request from the author, not a licence
+condition.
