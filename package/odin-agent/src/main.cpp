@@ -15,7 +15,10 @@
 #include <string>
 #include <thread>
 
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <sys/sysinfo.h>
+#include <time.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -119,6 +122,7 @@ std::string status_json()
 	  << ",\"attempts_a\":" << json_str(run("fw_printenv -n BOOT_A_LEFT 2>/dev/null"))
 	  << ",\"attempts_b\":" << json_str(run("fw_printenv -n BOOT_B_LEFT 2>/dev/null"))
 	  << ",\"core\":\"" << core_name(core_state()) << "\""
+	  << ",\"time\":" << static_cast<long long>(time(nullptr))
 	  << ",\"uptime\":" << si.uptime
 	  << ",\"mem_total_kb\":" << si.totalram * si.mem_unit / 1024
 	  << ",\"mem_free_kb\":" << si.freeram * si.mem_unit / 1024 << "}";
@@ -140,6 +144,19 @@ int collect_status(ipc_message *msg)
 	if (msg->data.status.current == FAILURE && msg->data.status.desc[0])
 		last_error = msg->data.status.desc;
 	return 0;
+}
+
+// The board has no real-time clock. The time of the last run is kept as the
+// modification time of this file and restored at boot by /etc/init.d/S00time.
+const char *const time_stamp = "/data/last-time";
+
+void save_time()
+{
+	int fd = open(time_stamp, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+	if (fd < 0)
+		return;
+	futimens(fd, nullptr);
+	close(fd);
 }
 
 std::mutex update_lock;
@@ -200,12 +217,38 @@ int main()
 		reply(res, 200, true, "installed; reboot to start the new version");
 	});
 
+	// The page sends the browser's time (seconds since 1970) when it opens.
+	svr.Post("/api/time", [](const httplib::Request &req, httplib::Response &res) {
+		if (core_state() == Core::armed)
+			return reply(res, 409, false, "refused: the flight controller is armed");
+		char *end = nullptr;
+		long long t = strtoll(req.body.c_str(), &end, 10);
+		if (end == req.body.c_str() || t < 1735689600LL) // before 2025: not a real clock
+			return reply(res, 400, false, "not a usable time");
+		long long diff = t - static_cast<long long>(time(nullptr));
+		if (diff > -2 && diff < 2)
+			return reply(res, 200, true, "clock already set");
+		struct timespec ts {};
+		ts.tv_sec = static_cast<time_t>(t);
+		if (clock_settime(CLOCK_REALTIME, &ts) != 0)
+			return reply(res, 500, false, "could not set the clock");
+		save_time();
+		reply(res, 200, true, "clock set");
+	});
+
 	svr.Post("/api/reboot", [](const httplib::Request &, httplib::Response &res) {
 		if (core_state() == Core::armed)
 			return reply(res, 409, false, "refused: the flight controller is armed");
 		reboot_later();
 		reply(res, 200, true, "rebooting");
 	});
+
+	std::thread([] {
+		for (;;) {
+			sleep(300);
+			save_time();
+		}
+	}).detach();
 
 	if (!svr.listen("0.0.0.0", 80)) {
 		perror("odin-agent: listen on port 80");

@@ -31,7 +31,7 @@ async function status(){
     const s=await (await fetch('/api/status')).json();
     const rows=[['Version',s.version],['Running slot',s.slot],['Boot order',s.boot_order],
       ['Attempts left A / B',s.attempts_a+' / '+s.attempts_b],['Real-time core',s.core],
-      ['Uptime',s.uptime+' s'],['Free memory',Math.round(s.mem_free_kb/1024)+' of '+Math.round(s.mem_total_kb/1024)+' MB']];
+      ['Board time (UTC)',new Date(s.time*1000).toISOString().slice(0,19).replace('T',' ')],['Uptime',s.uptime+' s'],['Free memory',Math.round(s.mem_free_kb/1024)+' of '+Math.round(s.mem_total_kb/1024)+' MB']];
     $('st').replaceChildren(...rows.map(r=>{const tr=document.createElement('tr');
       r.forEach(c=>{const td=document.createElement('td');td.textContent=c;tr.append(td)});return tr}));
   }catch(e){}
@@ -49,6 +49,7 @@ $('up').onclick=()=>{
 $('rb').onclick=async()=>{
   const r=await fetch('/api/reboot',{method:'POST'}); msg((await r.json()).message);
 };
-status(); setInterval(status,5000);
+fetch('/api/time',{method:'POST',body:String(Math.floor(Date.now()/1000))}).catch(()=>{}).then(status);
+setInterval(status,5000);
 </script></body></html>
 )html";

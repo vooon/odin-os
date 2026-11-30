@@ -25,6 +25,22 @@ RUN git init -q /tmp/host-tools && cd /tmp/host-tools \
 ENV ODIN_TOOLCHAIN_LINUX=/opt/toolchains/riscv64-linux-musl-x86_64 \
     ODIN_TOOLCHAIN_ELF=/opt/toolchains/riscv64-elf-x86_64
 
+# A current toolchain for comparison with the vendor one: Bootlin's prebuilt
+# GCC 14.3 / binutils 2.43 / musl 1.2.5 for generic rv64gc (lp64d). The
+# "stable" flavour is built against Linux 5.4 headers, so it suits the 5.10
+# kernel. Checksum as recorded in Buildroot's toolchain-external-bootlin.
+ARG BOOTLIN_TOOLCHAIN=riscv64-lp64d--musl--stable-2025.08-1
+ARG BOOTLIN_TOOLCHAIN_SHA256=2c5155ce133c9c8dddde8f69b0715aa07e0520d99b1fd0131d915357c6fbce39
+RUN curl -fsSL -o /tmp/tc.tar.xz \
+        "https://toolchains.bootlin.com/downloads/releases/toolchains/riscv64-lp64d/tarballs/${BOOTLIN_TOOLCHAIN}.tar.xz" \
+    && echo "${BOOTLIN_TOOLCHAIN_SHA256}  /tmp/tc.tar.xz" | sha256sum -c - \
+    && tar -xf /tmp/tc.tar.xz -C /opt/toolchains \
+    && mv "/opt/toolchains/${BOOTLIN_TOOLCHAIN}" /opt/toolchains/riscv64-linux-musl-gcc14 \
+    && /opt/toolchains/riscv64-linux-musl-gcc14/relocate-sdk.sh \
+    && rm /tmp/tc.tar.xz
+
+ENV ODIN_TOOLCHAIN_LINUX_GCC14=/opt/toolchains/riscv64-linux-musl-gcc14
+
 # Buildroot refuses to run as root.
 RUN useradd -m -u 1000 builder
 USER builder

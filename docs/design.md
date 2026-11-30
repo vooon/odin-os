@@ -79,6 +79,10 @@ raw offsets or in its own partitions, not as a file on FAT.
   agent. A command reports the small-core status for scripts and people.
   Access over SSH is not gated: it is a bench tool.
 - A "hold" flag disables automatic rollback for debugging a bad slot.
+- Time: the system clock is UTC. There is no battery-backed clock, so
+  the time of the previous run is restored at boot from the data
+  partition, and the agent takes the browser's time when its page is
+  opened. The clock never goes backwards between runs.
 - **Open:** how phones treat a USB
   network device; whether updates should be signed after all.
 - Dropped: RAUC (insists on signed bundles, heavier dependencies) and
