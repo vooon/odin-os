@@ -77,9 +77,7 @@ raw offsets or in its own partitions, not as a file on FAT.
   upload, and a reboot, while the small core reports "armed". SWUpdate
   then runs without its own web server and takes the upload from the
   agent. A command reports the small-core status for scripts and people.
-  Access over SSH is not gated: it is a bench tool. Until the agent
-  exists, SWUpdate's stock page on port 8080 is the update path and
-  nothing is gated.
+  Access over SSH is not gated: it is a bench tool.
 - A "hold" flag disables automatic rollback for debugging a bad slot.
 - **Open:** how phones treat a USB
   network device; whether updates should be signed after all.
@@ -154,7 +152,8 @@ the core's pre-standard vector extension depend on them.
 | Kernel from `odin-linux`, SD image generation | works on the Milk-V Duo |
 | A/B slots in U-Boot (attempt counters, fallback) | works |
 | USB gadget: network + MTP, SSH | network and SSH work; MTP enumerates, not load-tested |
-| SWUpdate: upload on the web page, A/B switch, reboot | works |
+| SWUpdate fed by `odin-agent`: upload, A/B switch, reboot on request | works |
+| Refusal while armed | works against a stand-in; the real core status does not exist yet |
 | Health check, small-core start | not started |
 
 How the boot binary is built: Buildroot's own `uboot` and `opensbi`

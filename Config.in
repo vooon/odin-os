@@ -18,3 +18,4 @@ config BR2_ODIN_CHIP_DIR
 endmenu
 
 source "$BR2_EXTERNAL_ODIN_PATH/package/odin-fsbl/Config.in"
+source "$BR2_EXTERNAL_ODIN_PATH/package/odin-agent/Config.in"

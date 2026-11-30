@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+#
+# Report the state of the real-time core.
+#
+# Exit status: 0 the core answers and is disarmed
+#              1 the core answers and is armed
+#              2 the core does not answer
+#
+# Placeholder: the real-time core is not started yet, so there is nothing
+# to ask. The real command will read the state the core publishes in
+# shared memory, without going through the flight controller process.
+
+[ "$1" = -q ] || echo "core=absent armed=unknown"
+exit 2

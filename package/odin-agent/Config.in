@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+config BR2_PACKAGE_ODIN_AGENT
+	bool "odin-agent"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on BR2_USE_WCHAR # cpp-httplib
+	select BR2_PACKAGE_CPP_HTTPLIB
+	select BR2_PACKAGE_SWUPDATE
+	help
+	  Device agent of Odin OS: a small web server with the status
+	  page and the firmware upload. It hands an upload to SWUpdate
+	  and refuses updates and reboots while the flight controller
+	  is armed.
