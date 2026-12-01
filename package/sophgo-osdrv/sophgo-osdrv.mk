@@ -13,6 +13,25 @@ SOPHGO_OSDRV_DEPENDENCIES = linux
 
 SOPHGO_OSDRV_CHIP = $(call qstrip,$(BR2_PACKAGE_SOPHGO_OSDRV_CHIP))
 
+# The encoder core's firmware is not in the osdrv repository. One file is
+# fetched from Sophgo's ramdisk repository (branch sg200x-dev; the whole
+# repository is 760 MB); the copies under every rootfs/common_* directory
+# there are identical.
+SOPHGO_OSDRV_RAMDISK_VERSION = a95bdf5a40fb6965b8c95241de98395c493dd64d
+ifeq ($(BR2_PACKAGE_SOPHGO_OSDRV_VCODEC_FIRMWARE),y)
+SOPHGO_OSDRV_EXTRA_DOWNLOADS = \
+	https://raw.githubusercontent.com/sophgo/ramdisk/$(SOPHGO_OSDRV_RAMDISK_VERSION)/rootfs/common_musl_riscv64/usr/share/fw_vcodec/coda980.bin
+SOPHGO_OSDRV_LICENSE += , proprietary firmware (no licence text)
+SOPHGO_OSDRV_REDISTRIBUTE = NO
+
+# The path is fixed in cvi_vc_drv/vcodec/config.h.
+define SOPHGO_OSDRV_INSTALL_FIRMWARE
+	$(INSTALL) -D -m 0644 $(SOPHGO_OSDRV_DL_DIR)/coda980.bin \
+		$(TARGET_DIR)/usr/share/fw_vcodec/coda980.bin
+endef
+SOPHGO_OSDRV_POST_INSTALL_TARGET_HOOKS += SOPHGO_OSDRV_INSTALL_FIRMWARE
+endif
+
 # In dependency order: each module takes the exported symbols of the ones
 # before it from their Module.symvers. This is also the order to load them.
 SOPHGO_OSDRV_MODULES = sys base cif snsr_i2c vi vpss dwa rgn tpu vcodec jpeg cvi_vc_drv
