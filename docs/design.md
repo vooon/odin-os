@@ -47,8 +47,14 @@ GPT with a hybrid MBR entry for the boot partition, in this order:
 | boot (FAT, also listed in the MBR) | `fip.bin` |
 | kernel A / B | kernel FIT image |
 | firmware A / B | small-core firmware image |
-| rootfs A / B | read-only root filesystem (squashfs or EROFS) |
+| rootfs A / B | read-only root filesystem (EROFS, LZ4) |
 | data | configuration, logs, recordings; grown at first boot |
+
+The root filesystem is EROFS compressed with LZ4HC: LZ4 is the one
+algorithm EROFS has in the 5.10 kernel, and unpacking it costs almost
+nothing. The boot command does not name the filesystem type, so the
+kernel recognises it; SquashFS stays in the kernel so that a slot written
+by an older image still starts.
 
 Only `data` is writable. The U-Boot environment is stored redundantly at
 raw offsets or in its own partitions, not as a file on FAT.

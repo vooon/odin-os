@@ -58,7 +58,7 @@
 		"saveenv; " \
 		"echo Booting slot ${odin_slot}; " \
 		"setenv bootargs ${reserved_mem} root=/dev/mmcblk0p${odin_rpart} " \
-			"rootfstype=squashfs rootwait ro " \
+			"rootwait ro " \
 			"console=$consoledev,$baudrate ${othbootargs} " \
 			"rauc.slot=${odin_slot}; " \
 		"mmc dev 0 && part start mmc 0 ${odin_kpart} odin_kstart && " \

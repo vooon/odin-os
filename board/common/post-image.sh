@@ -21,6 +21,6 @@ cp "$BOARD_DIR/kernel.its" kernel.its
 # Update file for SWUpdate: a cpio archive with the description first.
 version=$(git -C "$BR2_EXTERNAL_ODIN_PATH" describe --always --dirty 2>/dev/null || echo unknown)
 sed -e "s/@VERSION@/$version/" -e "s/@BOARD@/$2/" "$COMMON_DIR/swupdate/sw-description.in" > sw-description
-printf '%s\n' sw-description kernel.itb rootfs.squashfs | cpio -o -H crc --quiet > "odin-os-$2.swu"
+printf '%s\n' sw-description kernel.itb rootfs.erofs | cpio -o -H crc --quiet > "odin-os-$2.swu"
 
 "$BR2_EXTERNAL_ODIN_PATH/buildroot/support/scripts/genimage.sh" -c "$COMMON_DIR/genimage.cfg"

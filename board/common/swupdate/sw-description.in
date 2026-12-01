@@ -10,7 +10,7 @@ software =
 		slot-a: {
 			images: (
 				{ filename = "kernel.itb"; device = "/dev/mmcblk0p3"; type = "raw"; installed-directly = true; },
-				{ filename = "rootfs.squashfs"; device = "/dev/mmcblk0p7"; type = "raw"; installed-directly = true; }
+				{ filename = "rootfs.erofs"; device = "/dev/mmcblk0p7"; type = "raw"; installed-directly = true; }
 			);
 			bootenv: (
 				{ name = "BOOT_ORDER"; value = "A B"; },
@@ -20,7 +20,7 @@ software =
 		slot-b: {
 			images: (
 				{ filename = "kernel.itb"; device = "/dev/mmcblk0p4"; type = "raw"; installed-directly = true; },
-				{ filename = "rootfs.squashfs"; device = "/dev/mmcblk0p8"; type = "raw"; installed-directly = true; }
+				{ filename = "rootfs.erofs"; device = "/dev/mmcblk0p8"; type = "raw"; installed-directly = true; }
 			);
 			bootenv: (
 				{ name = "BOOT_ORDER"; value = "B A"; },
