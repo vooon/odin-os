@@ -77,7 +77,7 @@
 			#address-cells = <0x00>;
 		};
 
-		clint@74000000 {
+		clint: clint@74000000 {
 			interrupts-extended = <&cpu0_intc 0x03 &cpu0_intc 0x07>;
 			reg = <0x00 0x74000000 0x00 0x10000>;
 			compatible = "riscv,clint0";

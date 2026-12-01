@@ -1,0 +1,101 @@
+From ab9054cece720174924ce4689badb2196cd93998 Mon Sep 17 00:00:00 2001
+From: Odin OS <noreply@odin-fc.dev>
+Date: Tue, 1 Dec 2026 20:22:24 +0100
+Subject: [PATCH] lib: sbi: base: Sophgo CV18xx little-core reset calls
+
+Sophgo's kernel for the CV18xx/SG200x chips holds, releases and restarts
+the second C906 core through functions 7, 8 and 9 of the SBI base
+extension, which Sophgo's OpenSBI fork adds. Provide them at the same
+numbers with the same register writes, so that kernel's remoteproc
+driver works on upstream OpenSBI.
+
+Not for upstream: the functions sit in the standard base extension and
+touch chip registers without checking the platform.
+---
+ include/sbi/sbi_ecall_interface.h |  4 +++
+ lib/sbi/sbi_ecall_base.c          | 50 +++++++++++++++++++++++++++++++
+ 2 files changed, 54 insertions(+)
+
+diff --git a/include/sbi/sbi_ecall_interface.h b/include/sbi/sbi_ecall_interface.h
+index acb91a01..df948199 100644
+--- a/include/sbi/sbi_ecall_interface.h
++++ b/include/sbi/sbi_ecall_interface.h
+@@ -47,6 +47,10 @@
+ #define SBI_EXT_BASE_GET_MVENDORID		0x4
+ #define SBI_EXT_BASE_GET_MARCHID		0x5
+ #define SBI_EXT_BASE_GET_MIMPID			0x6
++/* Sophgo CV18xx/SG200x: the second ("little") C906 core, see sbi_ecall_base.c */
++#define SBI_EXT_BASE_RESET_C906L		0x7
++#define SBI_EXT_BASE_RST_C906L			0x8
++#define SBI_EXT_BASE_UNRST_C906L		0x9
+ 
+ /* SBI function IDs for TIME extension*/
+ #define SBI_EXT_TIME_SET_TIMER			0x0
+diff --git a/lib/sbi/sbi_ecall_base.c b/lib/sbi/sbi_ecall_base.c
+index d125cedc..9e5027fe 100644
+--- a/lib/sbi/sbi_ecall_base.c
++++ b/lib/sbi/sbi_ecall_base.c
+@@ -14,6 +14,45 @@
+ #include <sbi/sbi_trap.h>
+ #include <sbi/sbi_version.h>
+ #include <sbi/riscv_asm.h>
++#include <sbi/riscv_io.h>
++
++/*
++ * Sophgo CV18xx/SG200x: control of the second ("little") C906 core.
++ *
++ * Sophgo's kernel reaches the core's reset through three functions that
++ * Sophgo's OpenSBI adds to the base extension (remoteproc driver
++ * sg_cv18xx_remoteproc and a private system call). They are kept at the
++ * same numbers so that this kernel works unchanged. The registers exist on
++ * these chips only; this firmware is built for one board.
++ */
++#define CV18XX_SOFT_CPU_RSTN		0x03003024UL
++#define CV18XX_SOFT_CPU_RSTN_C906L	(1U << 6)
++#define CV18XX_SEC_SYS_BASE		0x020b0000UL
++#define CV18XX_SEC_SYS_CTRL		(CV18XX_SEC_SYS_BASE + 0x04)
++#define CV18XX_SEC_SYS_CTRL_C906L_EN	(1U << 13)
++#define CV18XX_SEC_SYS_C906L_BOOT_L	(CV18XX_SEC_SYS_BASE + 0x20)
++#define CV18XX_SEC_SYS_C906L_BOOT_H	(CV18XX_SEC_SYS_BASE + 0x24)
++
++/* Hold the core in reset. */
++static void cv18xx_c906l_assert_reset(void)
++{
++	u32 val = readl((void *)CV18XX_SOFT_CPU_RSTN);
++
++	writel(val & ~CV18XX_SOFT_CPU_RSTN_C906L, (void *)CV18XX_SOFT_CPU_RSTN);
++}
++
++/* Set the start address and let the core run. */
++static void cv18xx_c906l_release_reset(unsigned long address)
++{
++	u32 val = readl((void *)CV18XX_SEC_SYS_CTRL);
++
++	writel(val | CV18XX_SEC_SYS_CTRL_C906L_EN, (void *)CV18XX_SEC_SYS_CTRL);
++	writel((u32)address, (void *)CV18XX_SEC_SYS_C906L_BOOT_L);
++	writel((u32)((u64)address >> 32), (void *)CV18XX_SEC_SYS_C906L_BOOT_H);
++
++	val = readl((void *)CV18XX_SOFT_CPU_RSTN);
++	writel(val | CV18XX_SOFT_CPU_RSTN_C906L, (void *)CV18XX_SOFT_CPU_RSTN);
++}
+ 
+ static int sbi_ecall_base_probe(unsigned long extid, unsigned long *out_val)
+ {
+@@ -64,6 +103,17 @@ static int sbi_ecall_base_handler(unsigned long extid, unsigned long funcid,
+ 	case SBI_EXT_BASE_PROBE_EXT:
+ 		ret = sbi_ecall_base_probe(regs->a0, &out->value);
+ 		break;
++	case SBI_EXT_BASE_RESET_C906L:
++		cv18xx_c906l_assert_reset();
++		cv18xx_c906l_release_reset(regs->a0);
++		out->value = regs->a0;
++		break;
++	case SBI_EXT_BASE_RST_C906L:
++		cv18xx_c906l_assert_reset();
++		break;
++	case SBI_EXT_BASE_UNRST_C906L:
++		cv18xx_c906l_release_reset(regs->a0);
++		break;
+ 	default:
+ 		ret = SBI_ENOTSUPP;
+ 	}

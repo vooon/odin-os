@@ -178,7 +178,9 @@ GCC emits for some C++ atomic operations (reference counts of
 board configuration therefore compiles with `-mno-fence-tso`. The
 toolchain's own prebuilt `libstdc++` still contains the instruction; the
 complete cure is to emulate it in OpenSBI, as upstream OpenSBI does since
-1.1, which is not done yet.
+1.1. We build upstream OpenSBI, and a test program executing the
+instruction runs on the board; the flag stays, since each emulated
+instruction costs a trap.
 
 ## Video path
 
@@ -203,8 +205,15 @@ closed parts, memory and usage are described in [video.md](video.md).
 | Health check, small-core start | not started |
 
 How the boot binary is built: Buildroot's own `uboot` and `opensbi`
-packages build our U-Boot fork and Sophgo's OpenSBI; `package/odin-fsbl`
-builds the loader and packs `fip.bin`. The vendor sources have no board
+packages build our U-Boot fork and upstream OpenSBI 1.9 with one patch
+(Sophgo's SBI calls that reset the small core, which the vendor kernel
+uses); `package/odin-fsbl` builds the loader and packs `fip.bin`. OpenSBI
+gets U-Boot's device tree, and upstream OpenSBI selects its T-Head support
+by upstream names the vendor kernel does not know, so
+`board/common/cv180x/dts/cvitek-u-boot.dtsi` renames the chip, the
+interrupt controller and the timer in U-Boot's build of the tree only.
+Boots on the Milk-V Duo. Sophgo's system suspend is not carried over, and
+the small-core calls have not been exercised. The vendor sources have no board
 support of their own, so `board/board.mk` copies the board's device tree,
 memory map header and U-Boot board files into the source trees first.
 `patches/` holds patches for components we do not fork.
