@@ -23,6 +23,7 @@ sensor --MIPI--> capture + ISP --> scaler --> encoder --> H.264 stream
 | Kernel modules | `sophgo-osdrv` | `sophgo/osdrv` | `/lib/modules/<version>/video/` |
 | Encoder firmware | `sophgo-osdrv`, option `BR2_PACKAGE_SOPHGO_OSDRV_VCODEC_FIRMWARE` | one file from `sophgo/ramdisk` | `/usr/share/fw_vcodec/coda980.bin` |
 | Libraries | `sophgo-mpi` | `sophgo/cvi_mpi`, `sophgo/isp`, `sophgo/SensorSupportList` | `/usr/lib` |
+| Sensor tuning file | `sophgo-mpi`, option `BR2_PACKAGE_SOPHGO_MPI_TUNING` | one file from `milkv-duo/duo-buildroot-sdk` | `/usr/share/sophgo-mpi/` |
 
 All sources are fetched at pinned commits of the `sg200x-dev` branches,
 with checksums. `sophgo-mpi` lays the three repositories out the way
@@ -57,6 +58,54 @@ and all kernel modules.
 Neither `sophgo/ramdisk` nor the library repositories carry a licence
 file; the packages are marked as not redistributable and nothing from
 them is stored in this tree.
+
+## Sensor tuning
+
+The ISP needs a tuning file made for the sensor and lens: white balance,
+colour matrix, noise reduction, lens shading. The libraries load
+`/mnt/cfg/param/cvi_sdr_bin` unless the program names another file with
+`CVI_BIN_SetBinName()`.
+
+Sophgo publishes none for the GC2083; Milk-V's SDK has one for its camera
+module. `BR2_PACKAGE_SOPHGO_MPI_TUNING` (default `cvi_sdr_bin_GC2083`)
+downloads it from there, installs it to `/usr/share/sophgo-mpi/` and
+links the default path to it. The file was made for an older ISP
+version; the library notices and reads the parameters from the text copy
+inside the file, with no measurable cost at start-up.
+
+### Making a tuning file
+
+Not done here yet; these are notes for when a sensor and lens are chosen
+for our own board. Read from the vendor's documentation and source,
+nothing below has been run.
+
+The tool is Sophgo's **CviPQ Tool**, in two halves that talk over the
+network:
+
+| Half | What | Where |
+| --- | --- | --- |
+| PC | `CviPQTool.exe`: closed, Windows 7 64-bit or later, unzip and run, English interface (per the guide's screenshots). Live parameter editing, raw capture, calibration, import and export of the tuning file | `CviPQtool_20230306.zip` in [milkv-duo/accessories](https://github.com/milkv-duo/accessories/tree/master/CAM-GC2083/Software), linked from [Milk-V's tuning page](https://milkv.io/docs/duo/camera/tuning) |
+| Board | `isp_tool_daemon`, started by `CviIspTool.sh 64M`. It runs the whole pipeline itself, serves the picture over RTSP (the guide uses VLC as the viewer) and takes the tool's commands as JSON-RPC on TCP 5566 | source in `sophgo/isp`: `cv181x/isp-tool-daemon/`, `cv181x/isp-daemon2/` (protocol library), `common/raw_dump/` (raw frames for calibration). Milk-V has a prebuilt `isp_tool_daemon.tar.gz` beside the PC tool, built for their image |
+
+Vendor documentation, all in English:
+
+- PQ Tools User Guide: [html](https://doc.sophgo.com/cvitek-develop-docs/master/docs_latest_release/CV180x_CV181x/en/01.software/ISP/PQ_Tools_User_Guide/build/html/index.html), [pdf](https://doc.sophgo.com/cvitek-develop-docs/master/docs_latest_release/CV180x_CV181x/en/01.software/ISP/PQ_Tools_User_Guide/build/PQToolsUserGuide_en.pdf)
+- ISP Tuning Guide (the procedure, module by module): [html](https://doc.sophgo.com/cvitek-develop-docs/master/docs_latest_release/CV180x_CV181x/en/01.software/ISP/ISP_Tuning_Guide/build/html/index.html), [pdf](https://doc.sophgo.com/cvitek-develop-docs/master/docs_latest_release/CV180x_CV181x/en/01.software/ISP/ISP_Tuning_Guide/build/ISPTuningGuide_en.pdf)
+- ISP Development Reference (the parameters and the API): [html](https://doc.sophgo.com/cvitek-develop-docs/master/docs_latest_release/CV180x_CV181x/en/01.software/ISP/ISP_Development_Reference/build/html/index.html), [pdf](https://doc.sophgo.com/cvitek-develop-docs/master/docs_latest_release/CV180x_CV181x/en/01.software/ISP/ISP_Development_Reference/build/ISPDevelopmentReference_en.pdf)
+
+What it will take on our side:
+
+- The daemon is not built by `sophgo-mpi`. Its Makefile links Sophgo's
+  RTSP server (`sophgo/cvi_rtsp`, needs live555), the vendor sample
+  library, audio libraries and the NPU runtime, none of which we build.
+  Either package those or cut the daemon's build down to video.
+- The board has no Ethernet; the tool has to reach the daemon over the
+  USB network link.
+- Calibration needs physical targets: a colour chart, a uniform light
+  field for lens shading, a covered lens for black level. The result
+  belongs to one sensor and lens pair.
+- A file made with the daemon from this source tree matches the ISP
+  version in the image, which removes the fallback described above.
 
 ## Kernel modules
 
@@ -113,12 +162,13 @@ Rules learned on the bench:
   scaler's output size is allocated.
 - H.264 Baseline profile cannot be combined with CABAC; the default
   (High) works.
-- Without a tuning file for the sensor the ISP runs on built-in defaults
-  (noisy picture, colour cast).
+- Without a tuning file the ISP runs on built-in defaults: heavy noise
+  and a strong colour cast, and the noise roughly doubles the encoder's
+  bit rate. See "Sensor tuning" above.
 
 ## Status
 
 Works on the Milk-V Duo from a bench test program: GC2083 at 1080p,
 scaled to 720p, H.264 at 30 fps. Not done: a service that owns the
-pipeline, the sensor tuning file, streaming out of the board, the NPU,
-sizing the memory region, and the SG2002.
+pipeline, streaming out of the board, the NPU, sizing the memory region,
+tuning for our own lens, and the SG2002.

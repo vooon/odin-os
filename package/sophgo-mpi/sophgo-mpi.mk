@@ -17,6 +17,21 @@ SOPHGO_MPI_SENSOR_SOURCE = sophgo-sensors-$(SOPHGO_MPI_SENSOR_VERSION).tar.gz
 SOPHGO_MPI_EXTRA_DOWNLOADS = \
 	$(call github,sophgo,isp,$(SOPHGO_MPI_ISP_VERSION))/$(SOPHGO_MPI_ISP_SOURCE) \
 	$(call github,sophgo,SensorSupportList,$(SOPHGO_MPI_SENSOR_VERSION))/$(SOPHGO_MPI_SENSOR_SOURCE)
+# Sensor tuning files exist only in Milk-V's SDK.
+SOPHGO_MPI_MILKV_SDK_VERSION = 5b1a8a0bd87bed8eec38b1670c790a4041c50155
+SOPHGO_MPI_TUNING = $(call qstrip,$(BR2_PACKAGE_SOPHGO_MPI_TUNING))
+ifneq ($(SOPHGO_MPI_TUNING),)
+SOPHGO_MPI_EXTRA_DOWNLOADS += \
+	https://raw.githubusercontent.com/milkv-duo/duo-buildroot-sdk/$(SOPHGO_MPI_MILKV_SDK_VERSION)/device/common/overlay/mnt/cfg/param/$(SOPHGO_MPI_TUNING)
+define SOPHGO_MPI_INSTALL_TUNING
+	$(INSTALL) -D -m 0644 $(SOPHGO_MPI_DL_DIR)/$(SOPHGO_MPI_TUNING) \
+		$(TARGET_DIR)/usr/share/sophgo-mpi/$(SOPHGO_MPI_TUNING)
+	mkdir -p $(TARGET_DIR)/mnt/cfg/param
+	ln -sf /usr/share/sophgo-mpi/$(SOPHGO_MPI_TUNING) $(TARGET_DIR)/mnt/cfg/param/cvi_sdr_bin
+endef
+SOPHGO_MPI_POST_INSTALL_TARGET_HOOKS += SOPHGO_MPI_INSTALL_TUNING
+endif
+
 SOPHGO_MPI_LICENSE = unclear (sources carry Sophgo/Cvitek copyright notices, no licence file), \
 	proprietary object files (ISP algorithms)
 SOPHGO_MPI_REDISTRIBUTE = NO

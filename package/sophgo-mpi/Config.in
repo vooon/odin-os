@@ -33,6 +33,22 @@ config BR2_PACKAGE_SOPHGO_MPI_SENSORS
 	  (sensor/<chip>/), each built as libsns_<model>.so. The
 	  Milk-V camera module is gcore_gc2083.
 
+config BR2_PACKAGE_SOPHGO_MPI_TUNING
+	string "ISP tuning file"
+	default "cvi_sdr_bin_GC2083"
+	help
+	  Tuning file for the sensor (white balance, colour matrix,
+	  noise reduction, lens shading), taken from Milk-V's SDK
+	  (device/common/overlay/mnt/cfg/param/). Without one the ISP
+	  runs on built-in defaults: noisy, with a strong colour cast.
+
+	  Milk-V publishes cvi_sdr_bin_GC2083, cvi_sdr_bin_OV5647.bin
+	  and cvi_sdr_bin_SC035HGS. Leave empty to install none.
+
+	  The file is installed to /usr/share/sophgo-mpi/ and linked
+	  from /mnt/cfg/param/cvi_sdr_bin, the path the libraries
+	  load by default.
+
 endif
 
 comment "sophgo-mpi needs sophgo-osdrv, RISC-V and a musl toolchain"
