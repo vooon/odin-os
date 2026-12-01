@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // rc: start=10 stop=90
 //
-// Basic system state: the data partition and its layout, the clock, the
-// random seed.
+// Basic system state: the data partition (grown to the size of the card
+// on first boot) and its layout, the clock, the random seed.
 //
 // Layout of the data partition, the only writable one:
 //   /data/etc      configuration that must survive updates
@@ -47,8 +47,14 @@ run({
 		system([ 'ip', 'link', 'set', 'lo', 'up' ]);
 		system('sysctl -q -p /etc/sysctl.d/*.conf');
 
+		// The image has a small data partition, the last one on the card.
+		// Grow it to the size of the card, then the filesystem to the size
+		// of the partition. Both steps do nothing once that is done.
+		system([ 'odin-growpart', 'part', '/dev/mmcblk0', '9' ]);
 		if (system([ 'mount', '/data' ]) != 0)
 			warn('boot: cannot mount /data\n');
+		else
+			system([ 'odin-growpart', 'fs', '/data' ]);
 		mkdirs('/data/etc/dropbear', '/data/var/lib', '/data/rec', '/data/log');
 
 		restore_time();

@@ -1,2 +1,0 @@
-# Replaces the stock file, which starts a helper that reboots the board as
-# soon as an update succeeds. Rebooting is decided by odin-agent.

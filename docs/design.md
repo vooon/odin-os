@@ -48,7 +48,7 @@ GPT with a hybrid MBR entry for the boot partition, in this order:
 | kernel A / B | kernel FIT image |
 | firmware A / B | small-core firmware image |
 | rootfs A / B | read-only root filesystem (EROFS, LZ4) |
-| data | configuration, logs, recordings; grown at first boot |
+| data | configuration, logs, recordings; 64 MB in the image, grown to the card's size at first boot |
 
 The root filesystem is EROFS compressed with LZ4HC: LZ4 is the one
 algorithm EROFS has in the 5.10 kernel, and unpacking it costs almost
@@ -107,14 +107,8 @@ raw offsets or in its own partitions, not as a file on FAT.
 
 ## Init and services
 
-Two variants exist while procd is on trial:
-
-| Configuration | Init | Start-up scripts |
-| --- | --- | --- |
-| `milkv_duo`, `milkv_duo_gcc14` | BusyBox init | SysV shell scripts (`board/common/rootfs-overlay-sysv`) |
-| `milkv_duo_procd` | OpenWrt's procd, with ubus and logd | ucode programs (`board/common/rootfs-overlay-procd`) |
-
-With procd every daemon is a supervised instance: procd starts it, sends
+Init is OpenWrt's procd, with ubus as the message bus and logd for the
+log. Every daemon is a supervised instance: procd starts it, sends
 its output to the log (`logread`) and restarts it when it dies; `ubus call
 service list` shows the state. OpenWrt's shell layer (`rc.common`, `jshn`,
 UCI) is not used. A script in `/etc/init.d` is a ucode program that
@@ -192,9 +186,12 @@ vendor components are fetched from Sophgo's repositories at pinned commits
 without a fork. Sophgo's repositories contain no Milk-V Duo board files;
 device trees and memory maps for those boards live in `board/` here.
 
-The toolchains are the vendor's (GCC 10.2 for RISC-V, musl for Linux and
-bare-metal for the small core), because the vendor's binary libraries and
-the core's pre-standard vector extension depend on them.
+Linux, the bootloaders and userspace are built with a mainline toolchain
+(Bootlin's GCC 14 with musl), userspace for the T-Head instruction
+extensions of the C906. The vendor sources needed small changes for it;
+they are in our forks. The vendor's bare-metal GCC 10.2 stays in the build
+container for the small core's firmware, and its Linux toolchain for
+whatever vendor binary libraries may need it later.
 
 ## Implementation status
 
@@ -208,7 +205,7 @@ the core's pre-standard vector extension depend on them.
 | USB gadget: network + MTP, SSH | network and SSH work; MTP enumerates, not load-tested |
 | SWUpdate fed by `odin-agent`: upload, A/B switch, reboot on request | works |
 | Refusal while armed | works against a stand-in; the real core status does not exist yet |
-| procd as init with ucode start-up scripts | works on the Milk-V Duo in its own configuration; not the default yet |
+| procd as init with ucode start-up scripts | works on the Milk-V Duo |
 | Health check, small-core start | not started |
 
 How the boot binary is built: Buildroot's own `uboot` and `opensbi`

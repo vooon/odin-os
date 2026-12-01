@@ -24,3 +24,7 @@ sed -e "s/@VERSION@/$version/" -e "s/@BOARD@/$2/" "$COMMON_DIR/swupdate/sw-descr
 printf '%s\n' sw-description kernel.itb rootfs.erofs | cpio -o -H crc --quiet > "odin-os-$2.swu"
 
 "$BR2_EXTERNAL_ODIN_PATH/buildroot/support/scripts/genimage.sh" -c "$COMMON_DIR/genimage.cfg"
+
+# Check on the real image that the data partition can be grown the way the
+# first boot does it.
+"$COMMON_DIR/test-growpart.sh" sdcard.img

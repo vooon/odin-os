@@ -1,6 +1,0 @@
-# SSH is the console and debug access. It listens only on the USB network.
-# Root has no password yet, hence -B.
-DROPBEAR_ARGS="-B -p 192.168.42.1:22"
-
-# Host keys live on the data partition: /etc/dropbear links to
-# /data/etc/dropbear, which S00data creates.

@@ -5,7 +5,7 @@
 #
 ################################################################################
 
-ODIN_FSBL_VERSION = 4fb0700c70939c8d05a71d54c61e702419216a4f
+ODIN_FSBL_VERSION = 0e9d315e9f14d31248c16089d4f516034d1def1c
 ODIN_FSBL_SITE = $(call github,vooon,odin-fsbl,$(ODIN_FSBL_VERSION))
 ODIN_FSBL_LICENSE = GPL-2.0
 ODIN_FSBL_LICENSE_FILES = LICENSE

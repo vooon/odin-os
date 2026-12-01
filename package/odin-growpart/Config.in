@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+config BR2_PACKAGE_ODIN_GROWPART
+	bool "odin-growpart"
+	depends on BR2_USE_MMU # util-linux libfdisk
+	select BR2_PACKAGE_UTIL_LINUX
+	select BR2_PACKAGE_UTIL_LINUX_LIBFDISK
+	help
+	  Grows the last partition of the card to the card's size and
+	  the mounted ext4 filesystem on it to the partition's size.
+	  Used once, at first boot, for the data partition.
+
+	  The partition table is handled by libfdisk (the library
+	  behind sfdisk), the filesystem by the kernel's own online
+	  resize.

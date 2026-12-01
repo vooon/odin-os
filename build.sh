@@ -4,7 +4,7 @@
 # Build Odin OS in the build container.
 #
 #   ./build.sh                          full build of the default board
-#   ./build.sh milkv_duo_gcc14          full build of another configuration
+#   ./build.sh <board>                  full build of another board
 #   ./build.sh milkv_duo linux-rebuild  any Buildroot target for a board
 #   ./build.sh shell [board]            shell in the container
 #   ./build.sh container                build the container image locally
