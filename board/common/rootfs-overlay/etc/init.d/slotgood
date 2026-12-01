@@ -2,16 +2,32 @@
 // SPDX-License-Identifier: Apache-2.0
 // rc: start=99
 //
-// Reaching this point counts as a good boot: give the running slot its
-// attempts back. A real health check, including the small core, is to
-// replace this.
+// The end of start-up: if the system is healthy, give the running slot its
+// attempts back. If it is not, the slot keeps losing one attempt per boot
+// and the bootloader falls back to the other slot when none are left.
+//
+// Healthy means, for now, that the data partition is mounted. The small
+// core's firmware being up is to be added.
 
 import { run } from 'odin.rc';
 import * as fs from 'fs';
 
+// Returns what is wrong, or null.
+function unhealthy() {
+	let mounts = split(fs.readfile('/proc/mounts') ?? '', '\n');
+	if (!length(filter(mounts, (l) => split(l, ' ')[1] == '/data')))
+		return 'the data partition is not mounted';
+	return null;
+}
+
 run({
 	name: 'slotgood',
 	setup: function() {
+		let problem = unhealthy();
+		if (problem) {
+			warn(`slotgood: ${problem}; not marking the slot good\n`);
+			return false;
+		}
 		let slot = match(fs.readfile('/proc/cmdline') ?? '', /rauc\.slot=([AB])/)?.[1];
 		if (!slot)
 			return;
