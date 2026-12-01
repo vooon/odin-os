@@ -19,7 +19,7 @@ details or unpublished third-party material here.
 
 | Path | Contents |
 | --- | --- |
-| `buildroot/` | Upstream Buildroot, submodule pinned to an LTS tag. Never edit it; bump the tag instead |
+| `buildroot/` | Upstream Buildroot, submodule pinned to a release tag. Never edit it; bump the tag instead |
 | `configs/` | One `<board>_defconfig` per board, and only one: no variants of a board |
 | `board/<board>/` | Device tree, memory map, SD layout, overlays |
 | `board/common/<chip>/` | Files shared by all boards of a chip family |

@@ -11,6 +11,9 @@ grep -q '[[:space:]]/data[[:space:]]' "$TARGET_DIR/etc/fstab" ||
 # S00data creates the directory the link points to.
 ln -sfn /data/etc/dropbear "$TARGET_DIR/etc/dropbear"
 
+# The toolchain comes with Fortran; nothing here is written in it.
+rm -f "$TARGET_DIR"/usr/lib/libgfortran.so*
+
 # procd keeps run-time state in /tmp/run, and ubus has its socket in
 # /var/run/ubus. Without an init system Buildroot's skeleton has no
 # /var, so both point into /tmp as on OpenWrt.

@@ -10,7 +10,7 @@ Status: skeleton only, nothing builds yet.
 
 | Path | Contents |
 | --- | --- |
-| `buildroot/` | Upstream Buildroot, submodule pinned to an LTS release |
+| `buildroot/` | Upstream Buildroot, submodule pinned to a release |
 | `configs/` | One defconfig per board |
 | `board/` | Per-board files: device tree, memory map, SD card layout |
 | `package/` | Packages for the vendor components and our own tools |

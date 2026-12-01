@@ -25,21 +25,22 @@ RUN git init -q /tmp/host-tools && cd /tmp/host-tools \
 ENV ODIN_TOOLCHAIN_LINUX=/opt/toolchains/riscv64-linux-musl-x86_64 \
     ODIN_TOOLCHAIN_ELF=/opt/toolchains/riscv64-elf-x86_64
 
-# A current toolchain for comparison with the vendor one: Bootlin's prebuilt
-# GCC 14.3 / binutils 2.43 / musl 1.2.5 for generic rv64gc (lp64d). The
-# "stable" flavour is built against Linux 5.4 headers, so it suits the 5.10
-# kernel. Checksum as recorded in Buildroot's toolchain-external-bootlin.
-ARG BOOTLIN_TOOLCHAIN=riscv64-lp64d--musl--stable-2025.08-1
-ARG BOOTLIN_TOOLCHAIN_SHA256=2c5155ce133c9c8dddde8f69b0715aa07e0520d99b1fd0131d915357c6fbce39
+# The toolchain Linux, the bootloaders and userspace are built with:
+# Bootlin's prebuilt GCC 16.2 / binutils 2.46 / musl 1.2.6 for generic
+# rv64gc (lp64d). Only the "bleeding-edge" flavour has GCC 16; it is built
+# against Linux 6.12 headers, newer than the 5.10 kernel we run. Checksum
+# as published next to the tarball.
+ARG BOOTLIN_TOOLCHAIN=riscv64-lp64d--musl--bleeding-edge-2026.08-1
+ARG BOOTLIN_TOOLCHAIN_SHA256=f8d96c08c00141280103aaf17ed7c19ccbc9b79a35baf94ede05e7f97f37182a
 RUN curl -fsSL -o /tmp/tc.tar.xz \
         "https://toolchains.bootlin.com/downloads/releases/toolchains/riscv64-lp64d/tarballs/${BOOTLIN_TOOLCHAIN}.tar.xz" \
     && echo "${BOOTLIN_TOOLCHAIN_SHA256}  /tmp/tc.tar.xz" | sha256sum -c - \
     && tar -xf /tmp/tc.tar.xz -C /opt/toolchains \
-    && mv "/opt/toolchains/${BOOTLIN_TOOLCHAIN}" /opt/toolchains/riscv64-linux-musl-gcc14 \
-    && /opt/toolchains/riscv64-linux-musl-gcc14/relocate-sdk.sh \
+    && mv "/opt/toolchains/${BOOTLIN_TOOLCHAIN}" /opt/toolchains/riscv64-linux-musl-gcc16 \
+    && /opt/toolchains/riscv64-linux-musl-gcc16/relocate-sdk.sh \
     && rm /tmp/tc.tar.xz
 
-ENV ODIN_TOOLCHAIN_LINUX_GCC14=/opt/toolchains/riscv64-linux-musl-gcc14
+ENV ODIN_TOOLCHAIN_LINUX_GCC16=/opt/toolchains/riscv64-linux-musl-gcc16
 
 # Buildroot refuses to run as root.
 RUN useradd -m -u 1000 builder

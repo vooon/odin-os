@@ -179,7 +179,7 @@ Linux keeps running.
 | U-Boot | `vooon/odin-u-boot` (fork of `sophgo/u-boot-2021.10`) | `odin-2021.10` |
 | First-stage loader | `vooon/odin-fsbl` (fork of `sophgo/fsbl`) | `odin-dev` |
 | FreeRTOS support | `vooon/odin-freertos` (fork of `sophgo/freertos`) | `odin-dev` |
-| Buildroot | upstream LTS release, submodule | |
+| Buildroot | upstream release, submodule | |
 
 In each fork `sg200x-dev` mirrors Sophgo's releases unchanged. Other
 vendor components are fetched from Sophgo's repositories at pinned commits
@@ -187,7 +187,7 @@ without a fork. Sophgo's repositories contain no Milk-V Duo board files;
 device trees and memory maps for those boards live in `board/` here.
 
 Linux, the bootloaders and userspace are built with a mainline toolchain
-(Bootlin's GCC 14 with musl), userspace for the T-Head instruction
+(Bootlin's GCC 16 with musl), userspace for the T-Head instruction
 extensions of the C906. The vendor sources needed small changes for it;
 they are in our forks. The vendor's bare-metal GCC 10.2 stays in the build
 container for the small core's firmware, and its Linux toolchain for
