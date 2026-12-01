@@ -11,9 +11,12 @@ userspace libraries (the "MPI" interface) that talk to them through device
 nodes. Both are built here from Sophgo's public sources with the same
 toolchain as the rest of the image.
 
-```
-sensor --MIPI--> capture + ISP --> scaler --> encoder --> H.264 stream
-                 (vi)              (vpss)     (venc)
+```mermaid
+flowchart LR
+    sensor[Sensor] -- MIPI --> vi["Capture and ISP (vi)"]
+    vi --> vpss["Scaler (vpss)"]
+    vpss --> venc["Encoder (venc)"]
+    venc --> out[H.264 stream]
 ```
 
 ## Packages
