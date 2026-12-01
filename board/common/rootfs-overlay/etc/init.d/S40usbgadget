@@ -3,7 +3,7 @@
 #
 # USB device gadget with two functions:
 #   NCM  network, for SSH and the web panel (board is 192.168.42.1)
-#   MTP  file access to /data
+#   MTP  file access to /data/rec and /data/log
 # The controller has six IN endpoints besides ep0; these two use four.
 # The IDs are the Linux Foundation's "multifunction composite gadget"
 # until Odin has its own.

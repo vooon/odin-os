@@ -56,7 +56,17 @@ nothing. The boot command does not name the filesystem type, so the
 kernel recognises it; SquashFS stays in the kernel so that a slot written
 by an older image still starts.
 
-Only `data` is writable. The U-Boot environment is stored redundantly at
+Only `data` is writable. Its layout:
+
+| Path | Contents |
+| --- | --- |
+| `/data/etc` | configuration that must survive updates; `/etc/dropbear` links to `/data/etc/dropbear` (SSH host keys) |
+| `/data/var/lib` | state the system keeps for itself: random seed, time of the last run |
+| `/data/rec` | recordings; visible to a USB host over MTP, read-write |
+| `/data/log` | logs; visible over MTP, read-only |
+
+`S00data` creates the directories at boot and moves files from the older
+top-level places. The U-Boot environment is stored redundantly at
 raw offsets or in its own partitions, not as a file on FAT.
 
 ## Updates
@@ -69,7 +79,7 @@ raw offsets or in its own partitions, not as a file on FAT.
   variables it sets are the ones the boot script reads (`BOOT_ORDER`,
   `BOOT_A_LEFT`, `BOOT_B_LEFT`).
 - Primary path: connect USB and open the board's web page. The USB port
-  is a network device (NCM) plus MTP for the data partition; the board
+  is a network device (NCM) plus MTP for recordings and logs; the board
   hands the host an address with a one-client DHCP server. SSH on that
   network is the console. The board needs no internet connection.
 - The same web page is reachable over Wi-Fi when the board is on a

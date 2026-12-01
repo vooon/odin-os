@@ -148,7 +148,7 @@ int collect_status(ipc_message *msg)
 
 // The board has no real-time clock. The time of the last run is kept as the
 // modification time of this file and restored at boot by /etc/init.d/S00time.
-const char *const time_stamp = "/data/last-time";
+const char *const time_stamp = "/data/var/lib/last-time";
 
 void save_time()
 {

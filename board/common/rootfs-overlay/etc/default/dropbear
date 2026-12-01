@@ -2,6 +2,5 @@
 # Root has no password yet, hence -B.
 DROPBEAR_ARGS="-B -p 192.168.42.1:22"
 
-# Host keys live on the data partition (/etc/dropbear links there), so that
-# they survive reboots and updates of the read-only root filesystem.
-mkdir -p /data/dropbear
+# Host keys live on the data partition: /etc/dropbear links to
+# /data/etc/dropbear, which S00data creates.

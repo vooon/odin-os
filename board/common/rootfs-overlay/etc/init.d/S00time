@@ -6,7 +6,7 @@
 # partition, so that the clock never goes backwards between runs.
 # odin-agent refreshes the file while the system is up.
 
-STAMP=/data/last-time
+STAMP=/data/var/lib/last-time
 
 case "$1" in
 start)

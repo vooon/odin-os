@@ -8,5 +8,5 @@ grep -q '[[:space:]]/data[[:space:]]' "$TARGET_DIR/etc/fstab" ||
 	echo '/dev/mmcblk0p9	/data		ext4	defaults,noatime	0	2' >> "$TARGET_DIR/etc/fstab"
 
 # SSH host keys must survive reboots, and the root filesystem is read-only.
-# The dropbear init script creates the directory the link points to.
-ln -sfn /data/dropbear "$TARGET_DIR/etc/dropbear"
+# S00data creates the directory the link points to.
+ln -sfn /data/etc/dropbear "$TARGET_DIR/etc/dropbear"
