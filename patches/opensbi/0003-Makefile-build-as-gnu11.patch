@@ -1,0 +1,15 @@
+From: Odin OS <noreply@odin-fc.dev>
+Subject: [PATCH] Makefile: build as gnu11
+
+sbi_types.h defines bool, true and false itself. They are keywords in
+C23, which is the default language of GCC 15 and later.
+
+---
+ Makefile | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+--- a/Makefile
++++ b/Makefile
+@@ -228,1 +228,1 @@
+-CFLAGS		=	-g -Wall -Werror -ffreestanding -nostdlib -fno-strict-aliasing -O2
++CFLAGS		=	-std=gnu11 -g -Wall -Werror -ffreestanding -nostdlib -fno-strict-aliasing -O2
