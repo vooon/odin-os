@@ -1,0 +1,21 @@
+From: Odin OS <noreply@odin-fc.dev>
+Subject: [PATCH] cvi_vc_drv: jpeg: drop a check that is always false
+
+pFrame is an array inside the structure, so its address is never NULL.
+GCC 12 and later report the comparison, which is an error with -Werror.
+
+---
+ interdrv/cvi_vc_drv/jpeg/cvi_jpg_interface/src/cvi_jpg_enc_internal.c | 2 --
+ 1 file changed, 2 deletions(-)
+
+--- a/interdrv/cvi_vc_drv/jpeg/cvi_jpg_interface/src/cvi_jpg_enc_internal.c
++++ b/interdrv/cvi_vc_drv/jpeg/cvi_jpg_interface/src/cvi_jpg_enc_internal.c
+@@ -1512,8 +1512,6 @@
+ 	pJpgInst = (JpgEncHandle)jpgHandle;
+ 	pEncInfo = &pJpgInst->JpgInfo.encInfo;
+ 
+-	if (NULL == pEncInfo->pFrame)
+-		return JPG_RET_WRONG_CALL_SEQUENCE;
+ 	if (NULL == data)
+ 		return JPG_RET_INVALID_PARAM;
+ 

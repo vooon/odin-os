@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+config BR2_PACKAGE_SOPHGO_OSDRV
+	bool "sophgo-osdrv"
+	depends on BR2_LINUX_KERNEL
+	help
+	  Sophgo's kernel modules for the video path of the CV180x,
+	  CV181x and SG200x chips: MIPI receiver, capture and ISP,
+	  scaler, region overlay, dewarp, H.264/H.265 and JPEG encoder,
+	  and the NPU. They are built against our kernel and installed
+	  as ordinary modules; nothing loads them at start-up.
+
+	  https://github.com/sophgo/osdrv
+
+if BR2_PACKAGE_SOPHGO_OSDRV
+
+config BR2_PACKAGE_SOPHGO_OSDRV_CHIP
+	string "chip family"
+	default "cv180x"
+	help
+	  cv180x (CV1800B) or cv181x (CV181x, SG2000, SG2002).
+
+endif
