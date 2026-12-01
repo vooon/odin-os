@@ -16,6 +16,8 @@ define ODIN_UBOOT_COPY_BOARD_FILES
 		$(ODIN_BOARD_DIR)/cvi_board_memmap.h $(@D)/include/
 endef
 UBOOT_POST_PATCH_HOOKS += ODIN_UBOOT_COPY_BOARD_FILES
+# With <PKG>_OVERRIDE_SRCDIR there is no patch step; copy after the rsync.
+UBOOT_POST_RSYNC_HOOKS += ODIN_UBOOT_COPY_BOARD_FILES
 
 endif
 
@@ -25,3 +27,4 @@ define ODIN_LINUX_COPY_BOARD_FILES
 	cp $(ODIN_BOARD_DIR)/cvi_board_memmap.h $(@D)/scripts/dtc/include-prefixes/
 endef
 LINUX_POST_PATCH_HOOKS += ODIN_LINUX_COPY_BOARD_FILES
+LINUX_POST_RSYNC_HOOKS += ODIN_LINUX_COPY_BOARD_FILES

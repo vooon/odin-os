@@ -12,6 +12,11 @@
 #
 # Output goes to output/<board>/, the images to output/<board>/images/.
 #
+# To build a component from a local clone, put e.g.
+#   UBOOT_OVERRIDE_SRCDIR = /src/odin-u-boot
+# into output/<board>/local.mk; sibling clones of our forks (../odin-linux,
+# ../odin-u-boot, ../odin-fsbl, ../odin-freertos) are mounted at /src/.
+#
 # Environment:
 #   ODIN_BUILDER   container image (default: a local "odin-os-builder" if
 #                  there is one, else ghcr.io/vooon/odin-os-builder:latest)
@@ -60,8 +65,14 @@ in_container() {
 	else
 		user="-u $(id -u):$(id -g)"
 	fi
+	# Clones of our forks next to this repository are visible as /src/<name>,
+	# for use with <PKG>_OVERRIDE_SRCDIR in output/<board>/local.mk.
+	src=
+	for d in ../odin-linux ../odin-u-boot ../odin-fsbl ../odin-freertos; do
+		[ -d "$d" ] && src="$src -v $(cd "$d" && pwd):/src/$(basename "$d"):ro"
+	done
 	# shellcheck disable=SC2086 # the options are meant to be split
-	"$ODIN_RUNTIME" run --rm $tty $user -e HOME=/tmp -v "$PWD":/work -w /work \
+	"$ODIN_RUNTIME" run --rm $tty $user $src -e HOME=/tmp -v "$PWD":/work -w /work \
 		"$ODIN_BUILDER" "$@"
 }
 
@@ -72,7 +83,7 @@ fi
 
 case "${1:-}" in
 -h | --help | help)
-	sed -n '4,19p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '4,24p' "$0" | sed 's/^# \{0,1\}//'
 	exit 0
 	;;
 list)
