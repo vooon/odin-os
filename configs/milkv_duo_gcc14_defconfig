@@ -4,8 +4,10 @@
 BR2_riscv=y
 BR2_riscv_g=y
 BR2_RISCV_ISA_RVC=y
+BR2_RISCV_ISA_EXTRA="xtheadba_xtheadbb_xtheadbs_xtheadcmo_xtheadcondmov_xtheadfmemidx_xtheadmac_xtheadmemidx_xtheadmempair_xtheadsync"
 BR2_RISCV_64=y
 BR2_RISCV_ABI_LP64D=y
+BR2_TARGET_OPTIMIZATION="-mtune=thead-c906"
 
 # Vendor toolchain, as installed in the build container.
 BR2_TOOLCHAIN_EXTERNAL=y
@@ -54,6 +56,7 @@ BR2_LINUX_KERNEL_NEEDS_HOST_OPENSSL=y
 # USB gadget: network with SSH, MTP for files
 BR2_PACKAGE_UMTPRD=y
 BR2_PACKAGE_DROPBEAR=y
+BR2_PACKAGE_DROPBEAR_DISABLE_REVERSEDNS=y
 BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_ODIN_PATH)/board/common/busybox/odin.config"
 
 # Updater, with access to the U-Boot environment (fw_printenv, fw_setenv)

@@ -52,6 +52,7 @@ BR2_LINUX_KERNEL_NEEDS_HOST_OPENSSL=y
 # USB gadget: network with SSH, MTP for files
 BR2_PACKAGE_UMTPRD=y
 BR2_PACKAGE_DROPBEAR=y
+BR2_PACKAGE_DROPBEAR_DISABLE_REVERSEDNS=y
 BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_ODIN_PATH)/board/common/busybox/odin.config"
 
 # Updater, with access to the U-Boot environment (fw_printenv, fw_setenv)
