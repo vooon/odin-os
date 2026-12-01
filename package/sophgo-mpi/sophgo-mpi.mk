@@ -75,6 +75,49 @@ SOPHGO_MPI_MODULES = sys bin vi vo vpss rgn gdc venc vdec misc \
 SOPHGO_MPI_LIBS = sys cvi_bin cvi_bin_isp vi vo vpss rgn gdc venc vdec misc \
 	isp isp_algo ae awb af
 
+# The tuning tool's libraries. libcvi_ispd2 is left in its own build directory
+# by the vendor Makefile.
+ifeq ($(BR2_PACKAGE_SOPHGO_MPI_TOOL_LIBS),y)
+SOPHGO_MPI_MODULES += isp/cv181x/isp-daemon2 isp/common/raw_dump
+SOPHGO_MPI_LIBS += raw_dump cvi_ispd2
+define SOPHGO_MPI_COLLECT_TOOL_LIBS
+	cp $(@D)/modules/isp/cv181x/isp-daemon2/build/libcvi_ispd2.so $(@D)/lib/
+endef
+SOPHGO_MPI_POST_BUILD_HOOKS += SOPHGO_MPI_COLLECT_TOOL_LIBS
+
+# libcvi_ispd2 carries a description of every tunable parameter, which the PC
+# tool fetches to build its screens. The vendor generates it from the headers
+# with a script that calls git, zip and xxd; the same steps are done here.
+# SOPHGO_MPI_ISP_DATE is the date of the pinned isp commit.
+SOPHGO_MPI_ISP_DATE = 20261106
+SOPHGO_MPI_DEPENDENCIES += host-python3 host-python-jinja2
+SOPHGO_MPI_TOOLJSON_DIR = $(@D)/modules/isp/common/toolJsonGenerator
+SOPHGO_MPI_TOOLJSON_ID = (,$(shell echo $(SOPHGO_MPI_ISP_VERSION) | cut -c1-7))
+define SOPHGO_MPI_GEN_TOOL_DEFINITION
+	$(SED) 's/"FULL_NAME": ""/"FULL_NAME": "$(SOPHGO_MPI_CHIP)"/' \
+		-e 's/"CODE_NAME": ""/"CODE_NAME": "$(SOPHGO_MPI_CHIP)"/' \
+		-e 's/"SDK_VERSION": ""/"SDK_VERSION": "$(SOPHGO_MPI_ISP_DATE)"/' \
+		-e 's/"GENERATOR_VERSION": ""/"GENERATOR_VERSION": "$(SOPHGO_MPI_TOOLJSON_ID)"/' \
+		-e 's/"ISP_VERSION": ""/"ISP_VERSION": "$(SOPHGO_MPI_TOOLJSON_ID)"/' \
+		-e 's/"ISP_BRANCH": ""/"ISP_BRANCH": "v4.1.0"/' \
+		$(SOPHGO_MPI_TOOLJSON_DIR)/device.json
+	cd $(SOPHGO_MPI_TOOLJSON_DIR) && $(HOST_DIR)/bin/python3 hFile2json.py \
+		$(SOPHGO_MPI_CHIP)/level.json $(SOPHGO_MPI_CHIP)/layout.json \
+		../../$(SOPHGO_MPI_CHIP)/isp-daemon2/rpc.json \
+		../../include/$(SOPHGO_MPI_CHIP)/cvi_comm_isp.h \
+		../../include/$(SOPHGO_MPI_CHIP)/cvi_comm_3a.h \
+		$(@D)/include/linux/cvi_comm_video.h \
+		$(@D)/include/linux/cvi_comm_vi.h \
+		$(@D)/include/linux/cvi_comm_vpss.h \
+		$(@D)/include/cvi_comm_sns.h \
+		$(@D)/include/linux/cvi_$(SOPHGO_MPI_CHIP)_defines.h > /dev/null
+	$(HOST_DIR)/bin/python3 $(SOPHGO_MPI_PKGDIR)/embed-tool-definition.py \
+		$(SOPHGO_MPI_TOOLJSON_DIR)/pqtool_definition.json \
+		$(@D)/modules/isp/cv181x/isp-daemon2/src/cvi_pqtool_json.h
+endef
+SOPHGO_MPI_PRE_BUILD_HOOKS += SOPHGO_MPI_GEN_TOOL_DEFINITION
+endif
+
 SOPHGO_MPI_INCLUDES = \
 	-I$(@D)/include -I$(@D)/include/linux \
 	-I$(@D)/modules/isp/include/$(SOPHGO_MPI_CHIP) \

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+config BR2_PACKAGE_SOPHGO_ISP_TOOL
+	bool "sophgo-isp-tool"
+	depends on BR2_PACKAGE_SOPHGO_MPI
+	depends on BR2_INSTALL_LIBSTDCPP
+	select BR2_PACKAGE_SOPHGO_RTSP
+	select BR2_PACKAGE_SOPHGO_MPI_TOOL_LIBS
+	help
+	  Board side of Sophgo's ISP tuning tool (CviPQ Tool, a Windows
+	  program): isp_tool_daemon runs the camera pipeline, serves the
+	  picture over RTSP and takes the tool's commands on TCP port
+	  5566.
+
+	  Nothing starts it at boot. Run "isp-tool" on the board when a
+	  tuning session is wanted; see docs/video.md.
+
+	  https://github.com/sophgo/isp
+
+comment "sophgo-isp-tool needs sophgo-mpi and a toolchain with C++"
+	depends on !BR2_PACKAGE_SOPHGO_MPI || !BR2_INSTALL_LIBSTDCPP

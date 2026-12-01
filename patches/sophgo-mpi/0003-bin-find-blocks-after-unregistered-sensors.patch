@@ -1,0 +1,37 @@
+From: Odin OS <noreply@odin-fc.dev>
+Subject: [PATCH] bin: find the VPSS and VO blocks in files saved with more sensors
+
+CVI_BIN_ImportBinData() advanced its block pointer only past blocks
+whose module is registered. A tuning file saved on a system with three
+sensors has three ISP blocks; read with one sensor registered, the VPSS
+and VO blocks were taken from inside the second ISP block. The VPSS
+picture adjustment then loaded as brightness 0 and contrast 0, which
+gives a uniform grey picture once an application applies it
+(CVI_VPSS_SetGrpParamfromBin), and the VO block failed its guard check.
+
+Advance past every block that the header lists.
+
+---
+--- a/modules/bin/src/cvi_bin.c
++++ b/modules/bin/src/cvi_bin.c
+@@ -654,13 +654,18 @@
+ 	set_loadbin_state(CVI_FALSE);
+ 
+ 	for (CVI_U32 idx = CVI_BIN_ID_MIN; idx < CVI_BIN_ID_MAX; idx++) {
++		/* Every block present in the file takes its space, whether or not
++		 * its module is registered here (a file saved with more sensors).
++		 */
++		CVI_U8 *pu8CurBlockAddr = pu8BlockTempAddr;
++
++		pu8BlockTempAddr += pstHeader->size[idx];
+ 		if ((getParamFromBinFunc[idx] != NULL) && (check_is_register_id(idx) == CVI_SUCCESS)) {
+ 			if (idx <= CVI_BIN_ID_ISP3) {
+ 				pu8BlockAddr = pu8Buffer;
+ 			} else {
+-				pu8BlockAddr = pu8BlockTempAddr;
++				pu8BlockAddr = pu8CurBlockAddr;
+ 			}
+-			pu8BlockTempAddr += pstHeader->size[idx];
+ 
+ 			bBlkSizeInvalid = pstHeader->size[idx] == 0 ? CVI_TRUE : CVI_FALSE;
+ 			if (bBlkSizeInvalid) {

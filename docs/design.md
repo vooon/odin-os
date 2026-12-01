@@ -172,6 +172,14 @@ they are in our forks. The vendor's bare-metal GCC 10.2 stays in the build
 container for the small core's firmware, and its Linux toolchain for
 whatever vendor binary libraries may need it later.
 
+The C906 traps on `fence.tso`, a memory-ordering instruction that current
+GCC emits for some C++ atomic operations (reference counts of
+`shared_ptr`, for one); a program dies with "Illegal instruction". The
+board configuration therefore compiles with `-mno-fence-tso`. The
+toolchain's own prebuilt `libstdc++` still contains the instruction; the
+complete cure is to emulate it in OpenSBI, as upstream OpenSBI does since
+1.1, which is not done yet.
+
 ## Video path
 
 The camera, ISP, scaler and encoder are driven by Sophgo's own kernel

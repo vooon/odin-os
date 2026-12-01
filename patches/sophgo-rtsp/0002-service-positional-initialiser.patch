@@ -1,0 +1,18 @@
+From: Odin OS <noreply@odin-fc.dev>
+Subject: [PATCH] service: do not mix designated and positional initialisers
+
+C++ rejects the mix; current GCC enforces it. enBayerFormat is the
+field that follows stWDRAttr, so it can be given by position.
+
+---
+--- a/service/vpss_helper.cpp
++++ b/service/vpss_helper.cpp
+@@ -404,7 +404,7 @@
+ 	VI_DATA_TYPE_RGB,
+ 	{ 1920, 1080 },
+ 	{ WDR_MODE_NONE, 1080 },
+-	.enBayerFormat = BAYER_FORMAT_BG,
++	BAYER_FORMAT_BG, /* enBayerFormat */
+ };
+ 
+ static VI_CHN_ATTR_S CHN_ATTR_DEFAULT = {

@@ -33,6 +33,13 @@ config BR2_PACKAGE_SOPHGO_MPI_SENSORS
 	  (sensor/<chip>/), each built as libsns_<model>.so. The
 	  Milk-V camera module is gcore_gc2083.
 
+config BR2_PACKAGE_SOPHGO_MPI_TOOL_LIBS
+	bool
+	help
+	  Also build the libraries of the vendor's tuning tool: the
+	  parameter protocol (libcvi_ispd2) and raw frame capture
+	  (libraw_dump). Selected by sophgo-isp-tool.
+
 config BR2_PACKAGE_SOPHGO_MPI_TUNING
 	string "ISP tuning file"
 	default "cvi_sdr_bin_GC2083"

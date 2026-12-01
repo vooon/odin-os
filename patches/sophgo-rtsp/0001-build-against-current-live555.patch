@@ -1,0 +1,89 @@
+From: Odin OS <noreply@odin-fc.dev>
+Subject: [PATCH] Build against current live555
+
+live555 gained IPv6 support (separate IPv4 and IPv6 listening sockets,
+client addresses as sockaddr_storage) and an atomic event loop watch
+variable. The server keeps listening on IPv4 only, as before.
+
+---
+--- a/src/cvi_rtsp.hpp
++++ b/src/cvi_rtsp.hpp
+@@ -21,7 +21,7 @@
+         void setListener(ConnCallback *connCb, void *argConn, ConnCallback *disconnCb, void *argDisconn);
+     protected:
+         CVI_RTSP(UsageEnvironment& env, int ourSocket, Port ourPort, unsigned timeout, const CVI_RTSP_CONFIG &config);
+-        virtual ClientConnection* createNewClientConnection(int clientSocket, struct sockaddr_in clientAddr);
++        virtual ClientConnection* createNewClientConnection(int clientSocket, struct sockaddr_storage const& clientAddr);
+         virtual ClientSession* createNewClientSession(u_int32_t sessionId);
+     protected:
+         friend class CVI_ClientConn;
+@@ -35,7 +35,7 @@
+         class CVI_ClientConn: public RTSPServer::RTSPClientConnection {
+             public:
+                 virtual ~CVI_ClientConn();
+-                CVI_ClientConn(CVI_RTSP& ourServer, int clientSocket, struct sockaddr_in clientAddr);
++                CVI_ClientConn(CVI_RTSP& ourServer, int clientSocket, struct sockaddr_storage const& clientAddr);
+             protected:
+                 friend class CVI_RTSP;
+         };
+@@ -52,7 +52,7 @@
+ 
+ CVI_RTSP* CVI_RTSP::createNew(UsageEnvironment *env, CVI_RTSP_CONFIG *config) {
+     Port port(config->port == 0? 554: config->port);
+-    int ourSocket = setUpOurSocket(*env, port);
++    int ourSocket = setUpOurSocket(*env, port, AF_INET);
+     if (-1 == ourSocket) {
+         return NULL;
+     }
+@@ -62,7 +62,7 @@
+     return new CVI_RTSP(*env, ourSocket, port, timeout, *config);
+ }
+ 
+-CVI_RTSP::CVI_RTSP(UsageEnvironment& env, int ourSocket, Port ourPort, unsigned timeout, const CVI_RTSP_CONFIG &config): RTSPServer(env, ourSocket, ourPort, NULL, timeout)
++CVI_RTSP::CVI_RTSP(UsageEnvironment& env, int ourSocket, Port ourPort, unsigned timeout, const CVI_RTSP_CONFIG &config): RTSPServer(env, ourSocket, -1, ourPort, NULL, timeout)
+ {
+     onConnect = NULL;
+     onDisconnect = NULL;
+@@ -84,12 +84,12 @@
+     _argDisconn = argDisconn;
+ }
+ 
+-CVI_RTSP::CVI_ClientConn::CVI_ClientConn(CVI_RTSP& ourServer, int clientSocket, struct sockaddr_in clientAddr): RTSPServer::RTSPClientConnection(ourServer, clientSocket, clientAddr)
++CVI_RTSP::CVI_ClientConn::CVI_ClientConn(CVI_RTSP& ourServer, int clientSocket, struct sockaddr_storage const& clientAddr): RTSPServer::RTSPClientConnection(ourServer, clientSocket, clientAddr)
+ {
+     CVI_RTSP &server = static_cast<CVI_RTSP &>(fOurServer);
+     if (server.onConnect != NULL) {
+         char ip[32] = {0};
+-        inet_ntop(AF_INET, &fClientAddr.sin_addr, ip, sizeof(ip));
++        inet_ntop(AF_INET, &((struct sockaddr_in const&)fClientAddr).sin_addr, ip, sizeof(ip));
+         server.onConnect(ip, server._argConn);
+     }
+ }
+@@ -98,11 +98,11 @@
+ {
+     CVI_RTSP &server = static_cast<CVI_RTSP &>(fOurServer);
+     if (server.onDisconnect != NULL) {
+-        server.onDisconnect(inet_ntoa(fClientAddr.sin_addr), server._argDisconn);
++        server.onDisconnect(inet_ntoa(((struct sockaddr_in const&)fClientAddr).sin_addr), server._argDisconn);
+     }
+ }
+ 
+-GenericMediaServer::ClientConnection* CVI_RTSP::createNewClientConnection(int clientSocket, struct sockaddr_in clientAddr)
++GenericMediaServer::ClientConnection* CVI_RTSP::createNewClientConnection(int clientSocket, struct sockaddr_storage const& clientAddr)
+ {
+     // increase tcp buf size
+     // live555 default tcp buf is 50KB, it is tool small for high bitrate video
+--- a/src/api.cpp
++++ b/src/api.cpp
+@@ -81,7 +81,10 @@
+     CVI_RTSP_CTX *ctx = static_cast<CVI_RTSP_CTX *>(arg);
+     UsageEnvironment* env = static_cast<UsageEnvironment *>(ctx->env);
+ 
+-    env->taskScheduler().doEventLoop(&(ctx->stop)); // does not return
++    // live555 now takes a std::atomic_char; the context keeps its plain char
++    // because the structure is part of the C interface.
++    static_assert(sizeof(EventLoopWatchVariable) == sizeof(ctx->stop), "watch variable size");
++    env->taskScheduler().doEventLoop(reinterpret_cast<EventLoopWatchVariable *>(const_cast<char *>(&(ctx->stop)))); // does not return
+ 
+     return NULL;
+ }

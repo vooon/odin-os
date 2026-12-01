@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+config BR2_PACKAGE_SOPHGO_RTSP
+	bool "sophgo-rtsp"
+	depends on BR2_PACKAGE_SOPHGO_MPI
+	depends on BR2_INSTALL_LIBSTDCPP
+	select BR2_PACKAGE_LIVE555
+	help
+	  Sophgo's RTSP server for the video path: libcvi_rtsp wraps
+	  live555, libcvi_rtsp_service sets up sensor, ISP, scaler and
+	  encoder from a JSON description and serves the stream.
+
+	  The service can load Sophgo's AI library (libtdl_core.so) at
+	  run time for face detection and scene classification. That
+	  library is not packaged; without it those options of the
+	  JSON file do nothing.
+
+	  https://github.com/sophgo/cvi_rtsp
+
+comment "sophgo-rtsp needs sophgo-mpi and a toolchain with C++"
+	depends on !BR2_PACKAGE_SOPHGO_MPI || !BR2_INSTALL_LIBSTDCPP

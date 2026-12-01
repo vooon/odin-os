@@ -23,11 +23,12 @@ config BR2_PACKAGE_SOPHGO_OSDRV_VCODEC_FIRMWARE
 	bool "encoder firmware (closed)"
 	default y
 	help
-	  The H.264/H.265 core does not start without its firmware,
-	  /usr/share/fw_vcodec/coda980.bin (254 kB, Chips&Media CODA980).
-	  It is a closed binary with no licence text; it is downloaded
-	  from Sophgo's ramdisk repository at build time and is not part
-	  of this tree.
+	  The encoder cores do not start without their firmware in
+	  /usr/share/fw_vcodec/: coda980.bin for H.264 (254 kB,
+	  Chips&Media CODA980) and monet.bin for H.265 (147 kB,
+	  Chips&Media WAVE420L). They are closed binaries with no licence
+	  text; they are downloaded from Sophgo's ramdisk repository at
+	  build time and are not part of this tree.
 
 	  https://github.com/sophgo/ramdisk
 

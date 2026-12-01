@@ -24,9 +24,11 @@ flowchart LR
 | Layer | Package | Source | Installed to |
 | --- | --- | --- | --- |
 | Kernel modules | `sophgo-osdrv` | `sophgo/osdrv` | `/lib/modules/<version>/video/` |
-| Encoder firmware | `sophgo-osdrv`, option `BR2_PACKAGE_SOPHGO_OSDRV_VCODEC_FIRMWARE` | one file from `sophgo/ramdisk` | `/usr/share/fw_vcodec/coda980.bin` |
+| Encoder firmware | `sophgo-osdrv`, option `BR2_PACKAGE_SOPHGO_OSDRV_VCODEC_FIRMWARE` | two files from `sophgo/ramdisk` | `/usr/share/fw_vcodec/coda980.bin` (H.264), `monet.bin` (H.265) |
 | Libraries | `sophgo-mpi` | `sophgo/cvi_mpi`, `sophgo/isp`, `sophgo/SensorSupportList` | `/usr/lib` |
 | Sensor tuning file | `sophgo-mpi`, option `BR2_PACKAGE_SOPHGO_MPI_TUNING` | one file from `milkv-duo/duo-buildroot-sdk` | `/usr/share/sophgo-mpi/` |
+| RTSP server | `sophgo-rtsp` | `sophgo/cvi_rtsp`, on Buildroot's `live555` | `/usr/lib` |
+| Tuning daemon | `sophgo-isp-tool` | `sophgo/isp` (same download as the libraries) | `/usr/bin/isp_tool_daemon`, `/usr/bin/isp-tool`, `/usr/share/isp-tool/` |
 
 All sources are fetched at pinned commits of the `sg200x-dev` branches,
 with checksums. `sophgo-mpi` lays the three repositories out the way
@@ -49,7 +51,7 @@ current compiler rejects, including two real bugs in the libraries.
 | Part | Form | Role |
 | --- | --- | --- |
 | ISP algorithms: `libisp_algo`, `libae`, `libawb`, `libaf` | object files in `sophgo/isp`, one set per toolchain and chip | image processing modules, exposure, white balance, focus |
-| `coda980.bin` | firmware binary | runs inside the H.264/H.265 encoder core |
+| `coda980.bin`, `monet.bin` | firmware binaries | run inside the H.264 and the H.265 encoder core |
 
 The object files come prebuilt for the vendor's RISC-V musl toolchain
 and link with ours unchanged. The `isp` repository also has source
@@ -74,13 +76,22 @@ module. `BR2_PACKAGE_SOPHGO_MPI_TUNING` (default `cvi_sdr_bin_GC2083`)
 downloads it from there, installs it to `/usr/share/sophgo-mpi/` and
 links the default path to it. The file was made for an older ISP
 version; the library notices and reads the parameters from the text copy
-inside the file, with no measurable cost at start-up.
+inside the file, with no measurable cost at start-up. Eleven newer
+parameter groups are not in that text and stay at their defaults (extended
+white-balance settings, focus, local black level, a colour table, the
+AI noise reduction).
+
+Milk-V's file was saved on a chip with three camera inputs. The vendor
+loader mislocated the scaler and display settings in such a file when one
+camera is in use, which showed as a uniform grey picture in programs that
+apply them; `patches/sophgo-mpi/0003` fixes the loader.
 
 ### Making a tuning file
 
-Not done here yet; these are notes for when a sensor and lens are chosen
-for our own board. Read from the vendor's documentation and source,
-nothing below has been run.
+No tuning has been done here yet; these are notes for when a sensor and
+lens are chosen for our own board. The board side runs (next section);
+the PC tool is described from the vendor's documentation and has not
+been tried.
 
 The tool is Sophgo's **CviPQ Tool**, in two halves that talk over the
 network:
@@ -88,7 +99,7 @@ network:
 | Half | What | Where |
 | --- | --- | --- |
 | PC | `CviPQTool.exe`: closed, Windows 7 64-bit or later, unzip and run, English interface (per the guide's screenshots). Live parameter editing, raw capture, calibration, import and export of the tuning file | `CviPQtool_20230306.zip` in [milkv-duo/accessories](https://github.com/milkv-duo/accessories/tree/master/CAM-GC2083/Software), linked from [Milk-V's tuning page](https://milkv.io/docs/duo/camera/tuning) |
-| Board | `isp_tool_daemon`, started by `CviIspTool.sh 64M`. It runs the whole pipeline itself, serves the picture over RTSP (the guide uses VLC as the viewer) and takes the tool's commands as JSON-RPC on TCP 5566 | source in `sophgo/isp`: `cv181x/isp-tool-daemon/`, `cv181x/isp-daemon2/` (protocol library), `common/raw_dump/` (raw frames for calibration). Milk-V has a prebuilt `isp_tool_daemon.tar.gz` beside the PC tool, built for their image |
+| Board | `isp_tool_daemon` (the vendor starts it with `CviIspTool.sh 64M`; here `isp-tool`, below). It runs the whole pipeline itself, serves the picture over RTSP (the guide uses VLC as the viewer) and takes the tool's commands as JSON-RPC on TCP 5566 | source in `sophgo/isp`: `cv181x/isp-tool-daemon/`, `cv181x/isp-daemon2/` (protocol library), `common/raw_dump/` (raw frames for calibration). Milk-V has a prebuilt `isp_tool_daemon.tar.gz` beside the PC tool, built for their image |
 
 Vendor documentation, all in English:
 
@@ -96,19 +107,81 @@ Vendor documentation, all in English:
 - ISP Tuning Guide (the procedure, module by module): [html](https://doc.sophgo.com/cvitek-develop-docs/master/docs_latest_release/CV180x_CV181x/en/01.software/ISP/ISP_Tuning_Guide/build/html/index.html), [pdf](https://doc.sophgo.com/cvitek-develop-docs/master/docs_latest_release/CV180x_CV181x/en/01.software/ISP/ISP_Tuning_Guide/build/ISPTuningGuide_en.pdf)
 - ISP Development Reference (the parameters and the API): [html](https://doc.sophgo.com/cvitek-develop-docs/master/docs_latest_release/CV180x_CV181x/en/01.software/ISP/ISP_Development_Reference/build/html/index.html), [pdf](https://doc.sophgo.com/cvitek-develop-docs/master/docs_latest_release/CV180x_CV181x/en/01.software/ISP/ISP_Development_Reference/build/ISPDevelopmentReference_en.pdf)
 
-What it will take on our side:
+### Running a tuning session
 
-- The daemon is not built by `sophgo-mpi`. Its Makefile links Sophgo's
-  RTSP server (`sophgo/cvi_rtsp`, needs live555), the vendor sample
-  library, audio libraries and the NPU runtime, none of which we build.
-  Either package those or cut the daemon's build down to video.
-- The board has no Ethernet; the tool has to reach the daemon over the
-  USB network link.
+`sophgo-isp-tool` puts the board side in the image. Nothing starts it at
+boot; on the board run
+
+```sh
+isp-tool
+```
+
+It loads the video modules, fills a work directory (`/data/isp-tool`, or
+`$ISP_TOOL_DIR`) with default settings on first use, and runs
+`isp_tool_daemon` in the foreground. Ctrl-C stops it and releases the
+video memory. `isp-tool reset` puts the default settings back first.
+
+```mermaid
+flowchart LR
+    subgraph PC
+        tool[CviPQ Tool]
+        player[VLC or ffplay]
+    end
+    subgraph Board
+        daemon[isp_tool_daemon]
+        pipe["Sensor, ISP, scaler, encoder"]
+        daemon --- pipe
+    end
+    tool -- "JSON-RPC, TCP 5566" --> daemon
+    daemon -- "RTSP, TCP 8554, /stream0" --> player
+```
+
+The board has no Ethernet; both connections go over the USB network link
+(`192.168.42.1`). Check the picture without the tool:
+
+```sh
+ffplay -rtsp_transport tcp rtsp://192.168.42.1:8554/stream0
+```
+
+Settings in the work directory, all vendor formats:
+
+| File | What |
+| --- | --- |
+| `cfg_64M.json` | the stream: codec (`"265"` or `"264"`), bit rate, buffer counts, RTSP port |
+| `vc_param_64M.json` | encoder rate-control parameters |
+| `config.ini` | log level, the sensor settings file, and optionally a tuning file to load instead of the default |
+| `sensor_cfg.ini` | sensor model, I2C bus and address, MIPI lanes; comes from the board directory (`board/<board>/video/sensor_cfg.ini`) |
+
+Measured on the Milk-V Duo with the defaults (GC2083, 1080p H.265, 2
+Mbit/s): 30 fps at the viewer, 18.3 MB of video memory at peak, about
+18 % of the CPU.
+
+State: the daemon runs and streams; the port for the tool listens. The
+Windows tool itself has not been connected yet.
+
+How it is built, for when something breaks:
+
+- `sophgo-mpi` builds the two libraries the daemon needs when
+  `sophgo-isp-tool` is selected: `libcvi_ispd2` (the tool's protocol) and
+  `libraw_dump` (raw frames for calibration). The first embeds a
+  description of every tunable parameter, generated at build time from
+  the headers by the vendor's Python script (needs `host-python-jinja2`).
+- `sophgo-rtsp` builds Sophgo's RTSP server (`sophgo/cvi_rtsp`) on
+  Buildroot's live555, with a patch for the current live555 interface.
+  It can load Sophgo's AI library at run time for face detection; that
+  library is not packaged and those options do nothing.
+- `sophgo-isp-tool` compiles the daemon's three source files directly;
+  the vendor Makefile also wants audio and the NPU runtime, which the
+  code does not use.
+
+Still to do before real tuning:
+
+- Connect the Windows tool and confirm it accepts this daemon.
 - Calibration needs physical targets: a colour chart, a uniform light
   field for lens shading, a covered lens for black level. The result
   belongs to one sensor and lens pair.
-- A file made with the daemon from this source tree matches the ISP
-  version in the image, which removes the fallback described above.
+- A file exported from this daemon matches the ISP version in the image,
+  which removes the fallback described above.
 
 ## Kernel modules
 
@@ -172,6 +245,7 @@ Rules learned on the bench:
 ## Status
 
 Works on the Milk-V Duo from a bench test program: GC2083 at 1080p,
-scaled to 720p, H.264 at 30 fps. Not done: a service that owns the
+scaled to 720p, H.264 at 30 fps; and from the vendor's tuning daemon,
+1080p H.265 over RTSP. Not done: a service that owns the
 pipeline, streaming out of the board, the NPU, sizing the memory region,
 tuning for our own lens, and the SG2002.

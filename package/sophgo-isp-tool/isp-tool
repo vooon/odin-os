@@ -1,0 +1,55 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Start Sophgo's ISP tuning daemon for one tuning session. Nothing runs this
+# at boot. It loads the video modules, prepares a writable work directory and
+# runs isp_tool_daemon in the foreground; stop it with Ctrl-C.
+#
+#   isp-tool            start with the settings in the work directory
+#   isp-tool reset      put the default settings back, then start
+#
+# Work directory: $ISP_TOOL_DIR, default /data/isp-tool. On first use it is
+# filled from /usr/share/isp-tool; edit the copies there:
+#   cfg_64M.json       stream: codec, bit rate, buffers
+#   vc_param_64M.json  encoder parameters
+#   config.ini         log level, sensor settings file, tuning file to use
+#   sensor_cfg.ini     sensor, I2C bus and address, MIPI lanes (board file)
+#
+# The PC tool (CviPQ Tool) connects to TCP port 5566; the picture is at
+# rtsp://<board>:8554/stream0.
+
+set -e
+
+CHIP=@CHIP@
+SHARE=/usr/share/isp-tool
+WORK=${ISP_TOOL_DIR:-/data/isp-tool}
+
+if [ "${1:-}" = reset ]; then
+	rm -f "$WORK/cfg_64M.json" "$WORK/vc_param_64M.json" "$WORK/config.ini" \
+		"$WORK/sensor_cfg.ini" "$WORK/replay.json"
+fi
+
+for m in vi vpss dwa rgn tpu jpeg; do
+	modprobe ${CHIP}_$m
+done
+modprobe cvi_mipi_rx
+modprobe snsr_i2c
+[ -d /sys/module/cvi_vc_driver ] || modprobe cvi_vc_driver MaxVencChnNum=9 MaxVdecChnNum=9
+
+# As the vendor's start script does: quiet the encoder's log, and let it
+# remap its frame buffers so that they need less memory.
+P=/sys/module/cvi_vc_driver/parameters
+[ -w /sys/module/${CHIP}_vcodec/parameters/vcodec_mask ] &&
+	echo 0x20001 > /sys/module/${CHIP}_vcodec/parameters/vcodec_mask
+[ -w $P/addrRemapEn ] && echo 1 > $P/addrRemapEn
+[ -w $P/ARExtraLine ] && echo 256 > $P/ARExtraLine
+
+mkdir -p "$WORK"
+for f in "$SHARE"/*; do
+	[ -e "$WORK/$(basename "$f")" ] || cp "$f" "$WORK/"
+done
+
+cd "$WORK"
+export CVI_RTSP_JSON=./cfg_64M.json
+echo "isp-tool: work directory $WORK, tool port 5566, picture rtsp://<board>:8554/stream0"
+exec isp_tool_daemon

@@ -5,7 +5,7 @@ BR2_RISCV_ISA_RVC=y
 BR2_RISCV_ISA_EXTRA="xtheadba_xtheadbb_xtheadbs_xtheadcmo_xtheadcondmov_xtheadfmemidx_xtheadmac_xtheadmemidx_xtheadmempair_xtheadsync"
 BR2_RISCV_64=y
 BR2_RISCV_ABI_LP64D=y
-BR2_TARGET_OPTIMIZATION="-mtune=thead-c906"
+BR2_TARGET_OPTIMIZATION="-mtune=thead-c906 -mno-fence-tso"
 
 # Mainline toolchain (Bootlin, GCC 16, musl), as installed in the build
 # container. Userspace is built for the T-Head extensions of the C906.
@@ -67,6 +67,7 @@ BR2_PACKAGE_ODIN_GROWPART=y
 # Vendor kernel modules for camera, encoder and NPU.
 BR2_PACKAGE_SOPHGO_OSDRV=y
 BR2_PACKAGE_SOPHGO_MPI=y
+BR2_PACKAGE_SOPHGO_ISP_TOOL=y
 BR2_INIT_NONE=y
 BR2_PACKAGE_UCODE=y
 BR2_PACKAGE_PROCD=y
