@@ -174,27 +174,9 @@ whatever vendor binary libraries may need it later.
 
 ## Video path
 
-The camera, ISP, scaler and encoder are driven by Sophgo's own stack; there
-is no V4L2 driver for these chips in this kernel line.
-
-| Layer | Package | Source | Notes |
-| --- | --- | --- | --- |
-| Kernel modules | `sophgo-osdrv` | `sophgo/osdrv` | built against our kernel, installed under `/lib/modules/<version>/video/`, loaded on demand |
-| Encoder firmware | `sophgo-osdrv` (option) | one file from `sophgo/ramdisk` | closed; `/usr/share/fw_vcodec/coda980.bin` |
-| Libraries | `sophgo-mpi` | `sophgo/cvi_mpi`, `sophgo/isp`, `sophgo/SensorSupportList` | compiled from source except the ISP algorithms (image modules, exposure, white balance, focus), which exist only as vendor object files |
-
-All of it is fetched at pinned commits of the `sg200x-dev` branches and
-built with the same toolchain as the rest; the vendor's object files link
-with it unchanged. Headers and a `cvi_mpi` pkg-config file are installed
-to staging for our own programs. Nothing in the image starts the pipeline
-yet.
-
-Video buffers come from a memory region reserved in the device tree
-(`ion_reserved`), which Linux cannot use. On the Milk-V Duo it is 20 MB
-of the 64 MB while the pipeline is being brought up.
-
-A program using these libraries must stop the scaler before it tears down
-capture and the system module; the scaler's kernel thread faults otherwise.
+The camera, ISP, scaler and encoder are driven by Sophgo's own kernel
+modules and libraries, built from source with our toolchain. Packages,
+closed parts, memory and usage are described in [video.md](video.md).
 
 ## Implementation status
 

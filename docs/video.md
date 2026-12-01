@@ -1,0 +1,124 @@
+# Video path
+
+How camera capture, the ISP, the scaler and the H.264 encoder are provided
+in the image. The overall design is in [design.md](design.md).
+
+## Approach
+
+The chips have no V4L2 driver in this kernel line. Capture and encoding go
+through Sophgo's own stack: out-of-tree kernel modules and a set of
+userspace libraries (the "MPI" interface) that talk to them through device
+nodes. Both are built here from Sophgo's public sources with the same
+toolchain as the rest of the image.
+
+```
+sensor --MIPI--> capture + ISP --> scaler --> encoder --> H.264 stream
+                 (vi)              (vpss)     (venc)
+```
+
+## Packages
+
+| Layer | Package | Source | Installed to |
+| --- | --- | --- | --- |
+| Kernel modules | `sophgo-osdrv` | `sophgo/osdrv` | `/lib/modules/<version>/video/` |
+| Encoder firmware | `sophgo-osdrv`, option `BR2_PACKAGE_SOPHGO_OSDRV_VCODEC_FIRMWARE` | one file from `sophgo/ramdisk` | `/usr/share/fw_vcodec/coda980.bin` |
+| Libraries | `sophgo-mpi` | `sophgo/cvi_mpi`, `sophgo/isp`, `sophgo/SensorSupportList` | `/usr/lib` |
+
+All sources are fetched at pinned commits of the `sg200x-dev` branches,
+with checksums. `sophgo-mpi` lays the three repositories out the way
+Sophgo's manifest does (`sophgo/sophpi`, `scripts/subtree.xml`): `isp` at
+`modules/isp`, `SensorSupportList` at `component/isp`.
+
+Options:
+
+- `BR2_PACKAGE_SOPHGO_OSDRV_CHIP`: `cv180x` (CV1800B) or `cv181x`
+  (CV181x, SG2000, SG2002). `sophgo-mpi` follows it.
+- `BR2_PACKAGE_SOPHGO_MPI_SENSORS`: sensor directories from
+  `SensorSupportList` to build, each as `libsns_<model>.so`. Default
+  `gcore_gc2083`, the Milk-V camera module.
+
+Patches in `patches/sophgo-osdrv/` and `patches/sophgo-mpi/` fix what the
+current compiler rejects, including two real bugs in the libraries.
+
+## What is closed
+
+| Part | Form | Role |
+| --- | --- | --- |
+| ISP algorithms: `libisp_algo`, `libae`, `libawb`, `libaf` | object files in `sophgo/isp`, one set per toolchain and chip | image processing modules, exposure, white balance, focus |
+| `coda980.bin` | firmware binary | runs inside the H.264/H.265 encoder core |
+
+The object files come prebuilt for the vendor's RISC-V musl toolchain
+and link with ours unchanged. The `isp` repository also has source
+templates for replacing exposure, white balance and focus
+(`algo/custom_*`). Everything else is compiled from source: the ISP
+framework (`libisp`), capture, scaler, encoder interface, sensor drivers
+and all kernel modules.
+
+Neither `sophgo/ramdisk` nor the library repositories carry a licence
+file; the packages are marked as not redistributable and nothing from
+them is stored in this tree.
+
+## Kernel modules
+
+Nothing loads them at start-up. In dependency order:
+
+```sh
+for m in cv180x_vi cv180x_vpss cv180x_dwa cv180x_rgn cv180x_tpu cv180x_jpeg cvi_mipi_rx snsr_i2c; do
+	modprobe $m
+done
+modprobe cvi_vc_driver MaxVencChnNum=9 MaxVdecChnNum=9
+```
+
+(The names carry the chip family; the list above is the one used on the CV1800B.) They create `/dev/cvi-*` and
+`/dev/cvi_vc_*` and status files under `/proc/cvitek/` and
+`/proc/mipi-rx`. The libraries log through syslog (`logread`).
+
+The kernel is built without unwind tables because the module loader of
+this kernel does not handle the relocation they need.
+
+## Memory
+
+Video buffers come from a region reserved in the device tree
+(`ion_reserved` in the board's `.dts`), which Linux cannot use. On the
+Milk-V Duo it is 20 MB of the 64 MB while the pipeline is being brought
+up. Measured there, 1080p sensor to 720p H.264 without the NPU: 18.1 MB
+in use.
+
+| Buffer | Size |
+| --- | --- |
+| ISP working buffers (1080p) | 5.5 MB |
+| Frame pool, three 720p buffers | 4.2 MB |
+| Encoder: bitstream buffer | 4.2 MB |
+| Encoder: two reconstructed frames | 2.9 MB |
+| Encoder firmware and work buffers | 0.9 MB |
+| ISP shared buffer, capture command queue | 0.4 MB |
+
+With debugfs mounted, the current use is in
+`/sys/kernel/debug/ion/cvi_carveout_heap_dump/summary`; the frame pools
+are in `/proc/cvitek/vb`.
+
+## Writing a program against the libraries
+
+Headers are installed to `<staging>/usr/include/cvi_mpi` and there is a
+pkg-config file, `cvi_mpi`. The vendor headers include each other both as
+`"cvi_x.h"` and as `<linux/cvi_x.h>`, so they keep their own directory.
+
+Rules learned on the bench:
+
+- Stop the scaler group before tearing down capture and the system
+  module. If a process exits with it still started, the scaler's kernel
+  thread faults and the board needs a restart.
+- With the scaler set "online" behind the ISP
+  (`VI_OFFLINE_VPSS_ONLINE`), no full-size frame pool is needed; only the
+  scaler's output size is allocated.
+- H.264 Baseline profile cannot be combined with CABAC; the default
+  (High) works.
+- Without a tuning file for the sensor the ISP runs on built-in defaults
+  (noisy picture, colour cast).
+
+## Status
+
+Works on the Milk-V Duo from a bench test program: GC2083 at 1080p,
+scaled to 720p, H.264 at 30 fps. Not done: a service that owns the
+pipeline, the sensor tuning file, streaming out of the board, the NPU,
+sizing the memory region, and the SG2002.
