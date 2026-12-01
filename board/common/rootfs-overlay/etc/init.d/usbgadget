@@ -53,7 +53,9 @@ run({
 		put(`${G}/idProduct`, '0x0104');
 		put(`${G}/strings/0x409/manufacturer`, 'Odin');
 		put(`${G}/strings/0x409/product`, 'Odin flight controller');
-		put(`${G}/strings/0x409/serialnumber`, 'ODIN0001');
+		// The chip's factory serial number, from the eFuse.
+		put(`${G}/strings/0x409/serialnumber`,
+		    trim(fs.readfile('/sys/devices/soc0/serial_number') ?? '') || 'ODIN0001');
 		put(`${G}/configs/c.1/strings/0x409/configuration`, 'NCM+MTP');
 		fs.symlink(`${G}/functions/ncm.usb0`, `${G}/configs/c.1/ncm.usb0`);
 		fs.symlink(`${G}/functions/ffs.mtp`, `${G}/configs/c.1/ffs.mtp`);
