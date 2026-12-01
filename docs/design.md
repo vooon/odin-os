@@ -105,6 +105,40 @@ raw offsets or in its own partitions, not as a file on FAT.
   adb (no current daemon builds on the vendor toolchain; the 2013 one in
   Buildroot does not work with current hosts).
 
+## Init and services
+
+Two variants exist while procd is on trial:
+
+| Configuration | Init | Start-up scripts |
+| --- | --- | --- |
+| `milkv_duo`, `milkv_duo_gcc14` | BusyBox init | SysV shell scripts (`board/common/rootfs-overlay-sysv`) |
+| `milkv_duo_procd` | OpenWrt's procd, with ubus and logd | ucode programs (`board/common/rootfs-overlay-procd`) |
+
+With procd every daemon is a supervised instance: procd starts it, sends
+its output to the log (`logread`) and restarts it when it dies; `ubus call
+service list` shows the state. OpenWrt's shell layer (`rc.common`, `jshn`,
+UCI) is not used. A script in `/etc/init.d` is a ucode program that
+describes one service and hands it to the `odin.rc` module, which talks
+to procd over ubus:
+
+```
+#!/usr/bin/ucode
+// rc: start=50 stop=50
+import { run, daemon } from 'odin.rc';
+
+run({
+	name: 'dropbear',
+	instances: () => ({
+		main: daemon([ '/usr/sbin/dropbear', '-F', '-R', '-B', '-p', '192.168.42.1:22' ]),
+	}),
+});
+```
+
+Optional hooks are `setup` (before the instances), `started` (after procd
+took them), `stop` and `shutdown`. The `// rc:` line gives the place in
+the start and stop order; the links in `/etc/rc.d` are made from it at
+build time, because the root filesystem is read-only.
+
 ## Contract with the firmware
 
 The OS handles the firmware image without knowing anything about the
@@ -174,6 +208,7 @@ the core's pre-standard vector extension depend on them.
 | USB gadget: network + MTP, SSH | network and SSH work; MTP enumerates, not load-tested |
 | SWUpdate fed by `odin-agent`: upload, A/B switch, reboot on request | works |
 | Refusal while armed | works against a stand-in; the real core status does not exist yet |
+| procd as init with ucode start-up scripts | works on the Milk-V Duo in its own configuration; not the default yet |
 | Health check, small-core start | not started |
 
 How the boot binary is built: Buildroot's own `uboot` and `opensbi`

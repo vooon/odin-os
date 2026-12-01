@@ -1,0 +1,16 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: Apache-2.0
+// rc: start=50 stop=50
+//
+// SSH is the console and debug access. It listens only on the USB network.
+// Root has no password yet, hence -B. Host keys live on the data partition:
+// /etc/dropbear links to /data/etc/dropbear; -R makes them on first use.
+
+import { run, daemon } from 'odin.rc';
+
+run({
+	name: 'dropbear',
+	instances: () => ({
+		main: daemon([ '/usr/sbin/dropbear', '-F', '-R', '-B', '-p', '192.168.42.1:22' ]),
+	}),
+});

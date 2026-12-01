@@ -1,0 +1,27 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: Apache-2.0
+// rc: start=99
+//
+// Reaching this point counts as a good boot: give the running slot its
+// attempts back. A real health check, including the small core, is to
+// replace this.
+
+import { run } from 'odin.rc';
+import * as fs from 'fs';
+
+run({
+	name: 'slotgood',
+	setup: function() {
+		let slot = match(fs.readfile('/proc/cmdline') ?? '', /rauc\.slot=([AB])/)?.[1];
+		if (!slot)
+			return;
+		let name = `BOOT_${slot}_LEFT`;
+		let p = fs.popen(`fw_printenv -n ${name} 2>/dev/null`);
+		let left = trim(p?.read('all') ?? '');
+		p?.close();
+		if (left != '3' && system([ 'fw_setenv', name, '3' ]) != 0) {
+			warn(`slotgood: cannot mark slot ${slot} good\n`);
+			return false;
+		}
+	},
+});

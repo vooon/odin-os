@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+config BR2_PACKAGE_PROCD
+	bool "procd"
+	depends on !BR2_STATIC_LIBS
+	depends on BR2_TOOLCHAIN_HAS_SYNC_4
+	depends on BR2_INIT_NONE
+	select BR2_PACKAGE_JSON_C
+	select BR2_PACKAGE_LIBUBOX
+	select BR2_PACKAGE_UBUS
+	select BR2_PACKAGE_UDEBUG
+	select BR2_PACKAGE_UCODE
+	help
+	  OpenWrt's init and service manager: process 1, device nodes
+	  from kernel events, services registered over ubus and
+	  restarted when they die. Installs /sbin/init, so the system
+	  must be configured with no other init (BR2_INIT_NONE).
+
+	  Start-up scripts are ucode programs using the odin.rc module
+	  installed by this package; OpenWrt's shell layer (rc.common,
+	  jshn) is not installed.
+
+	  https://git.openwrt.org/project/procd.git
+
+comment "procd needs BR2_INIT_NONE"
+	depends on !BR2_INIT_NONE

@@ -10,3 +10,25 @@ grep -q '[[:space:]]/data[[:space:]]' "$TARGET_DIR/etc/fstab" ||
 # SSH host keys must survive reboots, and the root filesystem is read-only.
 # S00data creates the directory the link points to.
 ln -sfn /data/etc/dropbear "$TARGET_DIR/etc/dropbear"
+
+# With procd as init (the package is in the image):
+if [ -x "$TARGET_DIR/sbin/procd" ]; then
+	# procd keeps run-time state in /tmp/run, and ubus has its socket in
+	# /var/run/ubus. Without an init system Buildroot's skeleton has no
+	# /var, so both point into /tmp as on OpenWrt.
+	rm -rf "$TARGET_DIR/run" "$TARGET_DIR/var"
+	ln -s tmp/run "$TARGET_DIR/run"
+	ln -s tmp "$TARGET_DIR/var"
+
+	# The root filesystem is read-only, so the start order is fixed here:
+	# every script in /etc/init.d names its place in a "// rc:" line.
+	rm -rf "$TARGET_DIR/etc/rc.d"
+	mkdir -p "$TARGET_DIR/etc/rc.d"
+	for script in "$TARGET_DIR"/etc/init.d/*; do
+		name=${script##*/}
+		start=$(sed -n 's|^// rc:.*start=\([0-9][0-9]\).*|\1|p' "$script")
+		stop=$(sed -n 's|^// rc:.*stop=\([0-9][0-9]\).*|\1|p' "$script")
+		[ -z "$start" ] || ln -s "../init.d/$name" "$TARGET_DIR/etc/rc.d/S$start$name"
+		[ -z "$stop" ] || ln -s "../init.d/$name" "$TARGET_DIR/etc/rc.d/K$stop$name"
+	done
+fi

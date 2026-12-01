@@ -1,0 +1,2062 @@
+From: Odin OS <noreply@example.invalid>
+Subject: [PATCH] Update to upstream 184418767364 (2026-11-27)
+
+Buildroot 2026.02 packages libubox from 2025-11-26; procd needs
+ULOOP_PRIORITY and other additions made since. This is the upstream
+diff ecddb31dc34d..184418767364 without the tests. Drop it when
+Buildroot moves on.
+---
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 28a48ce..e0b48c3 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -7,7 +7,7 @@ PROJECT(ubox C)
+ ADD_DEFINITIONS(-Wall -Werror)
+ IF(CMAKE_C_COMPILER_VERSION VERSION_GREATER 6)
+ 	ADD_DEFINITIONS(-Wextra -Werror=implicit-function-declaration)
+-	ADD_DEFINITIONS(-Wformat -Werror=format-security -Werror=format-nonliteral)
++	ADD_DEFINITIONS(-Wformat -Werror=format-security)
+ ENDIF()
+ ADD_DEFINITIONS(-Os -std=gnu99 -g3 -Wmissing-declarations -Wno-unused-parameter)
+ 
+@@ -35,6 +35,15 @@ IF(NOT HAVE_GETTIME OR NOT HAVE_SHM)
+ 	ENDIF()
+ ENDIF()
+ 
++CONFIGURE_FILE(
++    libubox.pc.in
++    libubox.pc
++    @ONLY
++)
++
++INSTALL(FILES libubox.pc
++	DESTINATION lib/pkgconfig
++)
+ FILE(GLOB headers *.h)
+ LIST(FILTER headers EXCLUDE REGEX "-priv.h$" )
+ INSTALL(FILES ${headers}
+diff --git a/avl-cmp.c b/avl-cmp.c
+index 39c1f5b..70b092f 100644
+--- a/avl-cmp.c
++++ b/avl-cmp.c
+@@ -17,7 +17,7 @@
+ #include "avl-cmp.h"
+ #include "blob.h"
+ 
+-static inline int _min(int v1, int v2)
++static inline size_t _min(size_t v1, size_t v2)
+ {
+ 	return v1 < v2 ? v1 : v2;
+ }
+@@ -31,7 +31,7 @@ avl_strcmp(const void *k1, const void *k2, void *ptr)
+ int
+ avl_blobcmp(const void *k1, const void *k2, void *ptr)
+ {
+-	int len = _min(blob_raw_len(k1), blob_raw_len(k2));
++	size_t len = _min(blob_raw_len(k1), blob_raw_len(k2));
+ 
+ 	return memcmp(k1, k2, len);
+ }
+diff --git a/blob.c b/blob.c
+index abcc9f2..529e08c 100644
+--- a/blob.c
++++ b/blob.c
+@@ -16,13 +16,23 @@
+  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+  */
+ 
++#include <limits.h>
++
+ #include "blob.h"
+ 
+ static bool
+ blob_buffer_grow(struct blob_buf *buf, int minlen)
+ {
+-	struct blob_buf *new;
+-	int delta = ((minlen / 256) + 1) * 256;
++	void *new;
++	int delta;
++
++	if (minlen < 0 || minlen > INT_MAX - 256)
++		return false;
++
++	delta = ((minlen / 256) + 1) * 256;
++	if (buf->buflen < 0 || delta > INT_MAX - buf->buflen)
++		return false;
++
+ 	new = realloc(buf->buf, buf->buflen + delta);
+ 	if (new) {
+ 		buf->buf = new;
+@@ -58,7 +68,9 @@ blob_buf_grow(struct blob_buf *buf, int required)
+ {
+ 	int offset_head = attr_to_offset(buf, buf->head);
+ 
+-	if ((buf->buflen + required) > BLOB_ATTR_LEN_MASK)
++	if (required < 0 || buf->buflen < 0)
++		return false;
++	if (required > BLOB_ATTR_LEN_MASK - buf->buflen)
+ 		return false;
+ 	if (!buf->grow || !buf->grow(buf, required))
+ 		return false;
+@@ -113,8 +125,8 @@ void
+ blob_fill_pad(struct blob_attr *attr)
+ {
+ 	char *buf = (char *) attr;
+-	int len = blob_pad_len(attr);
+-	int delta = len - blob_raw_len(attr);
++	size_t len = blob_pad_len(attr);
++	size_t delta = len - blob_raw_len(attr);
+ 
+ 	if (delta > 0)
+ 		memset(buf + len - delta, 0, delta);
+@@ -326,7 +338,7 @@ struct blob_attr *
+ blob_memdup(const struct blob_attr *attr)
+ {
+ 	struct blob_attr *ret;
+-	int size = blob_pad_len(attr);
++	size_t size = blob_pad_len(attr);
+ 
+ 	ret = malloc(size);
+ 	if (!ret)
+diff --git a/blob.h b/blob.h
+index 13bc7cc..95b0852 100644
+--- a/blob.h
++++ b/blob.h
+@@ -83,7 +83,7 @@ blob_data(const struct blob_attr *attr)
+ static inline unsigned int
+ blob_id(const struct blob_attr *attr)
+ {
+-	int id = (be32_to_cpu(attr->id_len) & BLOB_ATTR_ID_MASK) >> BLOB_ATTR_ID_SHIFT;
++	unsigned int id = (be32_to_cpu(attr->id_len) & BLOB_ATTR_ID_MASK) >> BLOB_ATTR_ID_SHIFT;
+ 	return id;
+ }
+ 
+@@ -117,8 +117,8 @@ blob_raw_len(const struct blob_attr *attr)
+ static inline size_t
+ blob_pad_len(const struct blob_attr *attr)
+ {
+-	unsigned int len = blob_raw_len(attr);
+-	len = (len + BLOB_ATTR_ALIGN - 1) & ~(BLOB_ATTR_ALIGN - 1);
++	size_t len = blob_raw_len(attr);
++	len = (len + BLOB_ATTR_ALIGN - 1) & ~(size_t)(BLOB_ATTR_ALIGN - 1);
+ 	return len;
+ }
+ 
+@@ -154,25 +154,25 @@ blob_get_u64(const struct blob_attr *attr)
+ static inline int8_t
+ blob_get_int8(const struct blob_attr *attr)
+ {
+-	return blob_get_u8(attr);
++	return (int8_t)blob_get_u8(attr);
+ }
+ 
+ static inline int16_t
+ blob_get_int16(const struct blob_attr *attr)
+ {
+-	return blob_get_u16(attr);
++	return (int16_t)blob_get_u16(attr);
+ }
+ 
+ static inline int32_t
+ blob_get_int32(const struct blob_attr *attr)
+ {
+-	return blob_get_u32(attr);
++	return (int32_t)blob_get_u32(attr);
+ }
+ 
+ static inline int64_t
+ blob_get_int64(const struct blob_attr *attr)
+ {
+-	return blob_get_u64(attr);
++	return (int64_t)blob_get_u64(attr);
+ }
+ 
+ static inline const char *
+diff --git a/blobmsg.c b/blobmsg.c
+index d87d607..fdf3337 100644
+--- a/blobmsg.c
++++ b/blobmsg.c
+@@ -13,6 +13,8 @@
+  * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+  */
++#include <limits.h>
++
+ #include "blobmsg.h"
+ 
+ static const int blob_type[__BLOBMSG_TYPE_LAST] = {
+@@ -163,18 +165,30 @@ int blobmsg_parse_array(const struct blobmsg_policy *policy, int policy_len,
+ 	return 0;
+ }
+ 
++/*
++ * Upper bound on the number of policy entries blobmsg_parse() will
++ * accept. The pslen scratch array is allocated on the stack via
++ * alloca(); 4096 entries cap the per-call stack use at
++ * 4096 * sizeof(uint16_t) = 8 KiB, which comfortably fits the typical
++ * 8 KiB thread default while being far above any realistic policy
++ * size used in practice (a few dozen entries).
++ */
++#define BLOBMSG_PARSE_MAX_POLICY 4096
++
+ int blobmsg_parse(const struct blobmsg_policy *policy, int policy_len,
+                   struct blob_attr **tb, void *data, unsigned int len)
+ {
+ 	const struct blobmsg_hdr *hdr;
+ 	struct blob_attr *attr;
+-	uint8_t *pslen;
++	uint16_t *pslen;
+ 	int i;
+ 
+ 	memset(tb, 0, policy_len * sizeof(*tb));
+ 	if (!data || !len)
+ 		return -EINVAL;
+-	pslen = alloca(policy_len);
++	if (policy_len < 0 || policy_len > BLOBMSG_PARSE_MAX_POLICY)
++		return -ENOMEM;
++	pslen = alloca(policy_len * sizeof(*pslen));
+ 	for (i = 0; i < policy_len; i++) {
+ 		if (!policy[i].name)
+ 			continue;
+@@ -240,7 +254,7 @@ blobmsg_new(struct blob_buf *buf, int type, const char *name, int payload_len, v
+ 	if (!attr)
+ 		return NULL;
+ 
+-	attr->id_len |= be32_to_cpu(BLOB_ATTR_EXTENDED);
++	attr->id_len |= cpu_to_be32(BLOB_ATTR_EXTENDED);
+ 	hdr = blob_data(attr);
+ 	hdr->namelen = cpu_to_be16(namelen);
+ 
+@@ -328,6 +342,8 @@ blobmsg_alloc_string_buffer(struct blob_buf *buf, const char *name, unsigned int
+ 	struct blob_attr *attr;
+ 	void *data_dest;
+ 
++	if (maxlen == (unsigned int)-1)
++		return NULL;
+ 	maxlen++;
+ 	attr = blobmsg_new(buf, BLOBMSG_TYPE_STRING, name, maxlen, &data_dest);
+ 	if (!attr)
+@@ -344,11 +360,19 @@ blobmsg_realloc_string_buffer(struct blob_buf *buf, unsigned int maxlen)
+ {
+ 	struct blob_attr *attr = blob_next(buf->head);
+ 	int offset = attr_to_offset(buf, blob_next(buf->head)) + blob_pad_len(attr) - BLOB_COOKIE;
+-	int required = maxlen + 1 - (buf->buflen - offset);
++	int required;
+ 
+-	if (required <= 0)
++	if (maxlen >= INT_MAX)
++		return NULL;
++
++	if (buf->buflen < 0 || offset < 0 || offset > buf->buflen)
++		return NULL;
++
++	if ((int)maxlen + 1 <= buf->buflen - offset)
+ 		goto out;
+ 
++	required = (int)maxlen + 1 - (buf->buflen - offset);
++
+ 	if (!blob_buf_grow(buf, required))
+ 		return NULL;
+ 	attr = blob_next(buf->head);
+diff --git a/blobmsg.h b/blobmsg.h
+index a34c4f7..b79e7e6 100644
+--- a/blobmsg.h
++++ b/blobmsg.h
+@@ -62,7 +62,7 @@ static inline void blobmsg_clear_name(struct blob_attr *attr)
+ static inline const char *blobmsg_name(const struct blob_attr *attr)
+ {
+ 	struct blobmsg_hdr *hdr = (struct blobmsg_hdr *) blob_data(attr);
+-	return (const char *)(hdr + 1);
++	return (const char *)hdr->name;
+ }
+ 
+ static inline int blobmsg_type(const struct blob_attr *attr)
+diff --git a/blobmsg_json.c b/blobmsg_json.c
+index 31eec09..f7ec67c 100644
+--- a/blobmsg_json.c
++++ b/blobmsg_json.c
+@@ -30,7 +30,7 @@ bool blobmsg_add_object(struct blob_buf *b, json_object *obj)
+ 
+ static bool blobmsg_add_array(struct blob_buf *b, struct array_list *a)
+ {
+-	int i, len;
++	size_t i, len;
+ 
+ 	for (i = 0, len = array_list_length(a); i < len; i++) {
+ 		if (!blobmsg_add_json_element(b, NULL, array_list_get_idx(a, i)))
+@@ -112,8 +112,8 @@ bool blobmsg_add_json_from_string(struct blob_buf *b, const char *str)
+ 
+ 
+ struct strbuf {
+-	int len;
+-	int pos;
++	size_t len;
++	size_t pos;
+ 	char *buf;
+ 
+ 	blobmsg_json_format_t custom_format;
+@@ -122,16 +122,28 @@ struct strbuf {
+ 	int indent_level;
+ };
+ 
+-static bool blobmsg_puts(struct strbuf *s, const char *c, int len)
++/*
++ * Minimum and growth slack for the JSON strbuf. The minimum size
++ * keeps malloc(0) out of setup_strbuf() and is large enough to hold
++ * any short scalar serialisation ("null", "true", "false", small
++ * numbers) without an immediate realloc. The same value is added on
++ * each grow in blobmsg_puts() so that successive small writes are
++ * amortised across a few extra bytes per realloc.
++ */
++#define STRBUF_MIN_SIZE 16
++
++static bool blobmsg_puts(struct strbuf *s, const char *c, size_t len)
+ {
+ 	size_t new_len;
+ 	char *new_buf;
+ 
+-	if (len <= 0)
++	if (!len)
+ 		return true;
+ 
+-	if (s->pos + len >= s->len) {
+-		new_len = s->len + 16 + len;
++	if (s->len - s->pos <= len) {
++		if (len > SIZE_MAX - STRBUF_MIN_SIZE - s->len)
++			return false;
++		new_len = s->len + STRBUF_MIN_SIZE + len;
+ 		new_buf = realloc(s->buf, new_len);
+ 		if (!new_buf)
+ 			return false;
+@@ -170,7 +182,7 @@ static void blobmsg_format_string(struct strbuf *s, const char *str)
+ 	blobmsg_puts(s, "\"", 1);
+ 	for (p = (unsigned char *) str, last = p; *p; p++) {
+ 		char escape = '\0';
+-		int len;
++		size_t len;
+ 
+ 		switch(*p) {
+ 		case '\b':
+@@ -216,19 +228,19 @@ static void blobmsg_format_string(struct strbuf *s, const char *str)
+ 	blobmsg_puts(s, "\"", 1);
+ }
+ 
+-static void blobmsg_format_json_list(struct strbuf *s, struct blob_attr *attr, int len, bool array);
++static void blobmsg_format_json_list(struct strbuf *s, struct blob_attr *attr, size_t len, bool array);
+ 
+ static void blobmsg_format_element(struct strbuf *s, struct blob_attr *attr, bool without_name, bool head)
+ {
+ 	const char *data_str;
+ 	char buf[317];
+ 	void *data;
+-	int len;
++	size_t len;
+ 
+ 	if (!blobmsg_check_attr(attr, false))
+ 		return;
+ 
+-	if (!without_name && blobmsg_name(attr)[0]) {
++	if (!without_name && blob_is_extended(attr) && blobmsg_name(attr)[0]) {
+ 		blobmsg_format_string(s, blobmsg_name(attr));
+ 		blobmsg_puts(s, ": ", s->indent ? 2 : 1);
+ 	}
+@@ -260,7 +272,7 @@ static void blobmsg_format_element(struct strbuf *s, struct blob_attr *attr, boo
+ 		snprintf(buf, sizeof(buf), "%" PRId64, (int64_t) be64_to_cpu(*(uint64_t *)data));
+ 		break;
+ 	case BLOBMSG_TYPE_DOUBLE:
+-		snprintf(buf, sizeof(buf), "%lf", blobmsg_get_double(attr));
++		snprintf(buf, sizeof(buf), "%.17g", blobmsg_get_double(attr));
+ 		break;
+ 	case BLOBMSG_TYPE_STRING:
+ 		blobmsg_format_string(s, data);
+@@ -277,7 +289,7 @@ out:
+ 	blobmsg_puts(s, data_str, strlen(data_str));
+ }
+ 
+-static void blobmsg_format_json_list(struct strbuf *s, struct blob_attr *attr, int len, bool array)
++static void blobmsg_format_json_list(struct strbuf *s, struct blob_attr *attr, size_t len, bool array)
+ {
+ 	struct blob_attr *pos;
+ 	bool first = true;
+@@ -303,6 +315,8 @@ static void blobmsg_format_json_list(struct strbuf *s, struct blob_attr *attr, i
+ static void setup_strbuf(struct strbuf *s, struct blob_attr *attr, blobmsg_json_format_t cb, void *priv, int indent)
+ {
+ 	s->len = blob_len(attr);
++	if (s->len < STRBUF_MIN_SIZE)
++		s->len = STRBUF_MIN_SIZE;
+ 	s->buf = malloc(s->len);
+ 	s->pos = 0;
+ 	s->custom_format = cb;
+@@ -333,7 +347,7 @@ char *blobmsg_format_json_with_cb(struct blob_attr *attr, bool list, blobmsg_jso
+ 	else
+ 		blobmsg_format_element(&s, attr, false, false);
+ 
+-	if (!s.len) {
++	if (!s.pos) {
+ 		free(s.buf);
+ 		return NULL;
+ 	}
+@@ -360,7 +374,7 @@ char *blobmsg_format_json_value_with_cb(struct blob_attr *attr, blobmsg_json_for
+ 
+ 	blobmsg_format_element(&s, attr, true, false);
+ 
+-	if (!s.len) {
++	if (!s.pos) {
+ 		free(s.buf);
+ 		return NULL;
+ 	}
+diff --git a/jshn.c b/jshn.c
+index 9887bfe..bd34a2c 100644
+--- a/jshn.c
++++ b/jshn.c
+@@ -58,12 +58,12 @@ static int add_json_object(json_object *obj)
+ 
+ static int add_json_array(struct array_list *a)
+ {
+-	char seq[12];
+-	int i, len;
++	char seq[21];
++	size_t i, len;
+ 	int ret;
+ 
+ 	for (i = 0, len = array_list_length(a); i < len; i++) {
+-		snprintf(seq, sizeof(seq), "%d", i);
++		snprintf(seq, sizeof(seq), "%zu", i);
+ 		ret = add_json_element(seq, array_list_get_idx(a, i));
+ 		if (ret)
+ 			return ret;
+@@ -338,6 +338,7 @@ static int jshn_parse_file(const char *path)
+ 	struct stat sb;
+ 	int ret = 0;
+ 	char *fbuf;
++	ssize_t n;
+ 	int fd;
+ 
+ 	if ((fd = open(path, O_RDONLY)) == -1) {
+@@ -351,13 +352,20 @@ static int jshn_parse_file(const char *path)
+ 		return 3;
+ 	}
+ 
+-	if (!(fbuf = calloc(1, sb.st_size+1))) {
++	if (sb.st_size < 0 || (uintmax_t)sb.st_size >= SIZE_MAX) {
++		fprintf(stderr, "File %s has invalid size\n", path);
++		close(fd);
++		return 3;
++	}
++
++	if (!(fbuf = calloc(1, (size_t)sb.st_size + 1))) {
+ 		fprintf(stderr, "Error allocating memory for %s\n", path);
+ 		close(fd);
+ 		return 3;
+ 	}
+ 
+-	if (read(fd, fbuf, sb.st_size) != sb.st_size) {
++	n = read(fd, fbuf, (size_t)sb.st_size);
++	if (n < 0 || n != sb.st_size) {
+ 		fprintf(stderr, "Error reading %s\n", path);
+ 		free(fbuf);
+ 		close(fd);
+diff --git a/json_script.c b/json_script.c
+index 7177e9c..d33462b 100644
+--- a/json_script.c
++++ b/json_script.c
+@@ -39,7 +39,7 @@ json_script_file_from_blobmsg(const char *name, void *data, int len)
+ {
+ 	struct json_script_file *f;
+ 	char *new_name;
+-	int name_len = 0;
++	size_t name_len = 0;
+ 
+ 	if (name)
+ 		name_len = strlen(name) + 1;
+@@ -426,17 +426,24 @@ static int json_process_expr(struct json_call *call, struct blob_attr *cur)
+ 
+ static int eval_string(struct json_call *call, struct blob_buf *buf, const char *name, const char *pattern)
+ {
+-	char *dest, *next, *str;
++	char *dest, *next, *str, *buffer;
++	size_t pattern_len;
+ 	int len = 0;
+ 	bool var = false;
+ 	char c = '%';
+ 
++	pattern_len = strlen(pattern);
++	buffer = malloc(pattern_len + 1);
++	if (!buffer)
++		return -1;
++	memcpy(buffer, pattern, pattern_len + 1);
++	next = buffer;
++
+ 	dest = blobmsg_alloc_string_buffer(buf, name, 0);
+-	if (!dest)
++	if (!dest) {
++		free(buffer);
+ 		return -1;
+-
+-	next = alloca(strlen(pattern) + 1);
+-	strcpy(next, pattern);
++	}
+ 
+ 	for (str = next; str; str = next) {
+ 		const char *cur;
+@@ -487,6 +494,7 @@ static int eval_string(struct json_call *call, struct blob_buf *buf, const char
+ 
+ 	dest[len] = 0;
+ 	blobmsg_add_string_buffer(buf);
++	free(buffer);
+ 
+ 	if (var)
+ 		return -1;
+@@ -639,13 +647,11 @@ static void __json_script_file_free(struct json_script_file *f)
+ {
+ 	struct json_script_file *next;
+ 
+-	if (!f)
+-		return;
+-
+-	next = f->next;
+-	free(f);
+-
+-	__json_script_file_free(next);
++	while (f) {
++		next = f->next;
++		free(f);
++		f = next;
++	}
+ }
+ 
+ void
+diff --git a/kvlist.c b/kvlist.c
+index a7b6ea0..0ee7d35 100644
+--- a/kvlist.c
++++ b/kvlist.c
+@@ -82,11 +82,10 @@ bool kvlist_set(struct kvlist *kv, const char *name, const void *data)
+ 	if (!node)
+ 		return false;
+ 
+-	kvlist_delete(kv, name);
+-
+ 	memcpy(node->data, data, len);
+-
+ 	node->avl.key = strcpy(name_buf, name);
++
++	kvlist_delete(kv, name);
+ 	avl_insert(&kv->avl, &node->avl);
+ 
+ 	return true;
+diff --git a/libubox.pc.in b/libubox.pc.in
+new file mode 100644
+index 0000000..43c3ebc
+--- /dev/null
++++ b/libubox.pc.in
+@@ -0,0 +1,11 @@
++prefix=/usr
++exec_prefix=${prefix}
++libdir=${exec_prefix}/lib
++includedir=${prefix}/include
++
++Name: libubox
++Description: OpenWrt basic utility library
++Requires:
++Version:
++Libs: -L${libdir} -lubox
++Cflags: -I${includedir}
+diff --git a/list.h b/list.h
+index 6aa7b2a..74779c4 100644
+--- a/list.h
++++ b/list.h
+@@ -121,6 +121,7 @@ list_del_init(struct list_head *entry)
+ #define	list_first_entry(ptr, type, field)	list_entry((ptr)->next, type, field)
+ #define	list_last_entry(ptr, type, field)	list_entry((ptr)->prev, type, field)
+ #define	list_next_entry(pos, member)		list_entry((pos)->member.next, typeof(*(pos)), member)
++#define	list_prev_entry(pos, member)		list_entry((pos)->member.prev, typeof(*(pos)), member)
+ #define	list_entry_is_h(p, h, field)		(&p->field == (h))
+ 
+ #define	list_for_each(p, head)						\
+diff --git a/md5.c b/md5.c
+index 3f8ad28..6941013 100644
+--- a/md5.c
++++ b/md5.c
+@@ -321,9 +321,14 @@ int md5sum(const char *file, void *md5_buf)
+ 
+ 	md5_begin(&ctx);
+ 	do {
+-		int len = fread(buf, 1, sizeof(buf), f);
+-		if (!len)
++		size_t len = fread(buf, 1, sizeof(buf), f);
++		if (!len) {
++			if (ferror(f)) {
++				fclose(f);
++				return -1;
++			}
+ 			break;
++		}
+ 
+ 		md5_hash(buf, len, &ctx);
+ 		ret += len;
+diff --git a/sh/jshn.sh b/sh/jshn.sh
+index 66ca952..68da325 100644
+--- a/sh/jshn.sh
++++ b/sh/jshn.sh
+@@ -150,30 +150,85 @@ json_add_string() {
+ 	_json_add_generic string "$1" "$2" "$cur"
+ }
+ 
++json_push_string() {
++	local cur
++	_json_get_var cur JSON_CUR
++	[ "${cur%%[0-9]*}" = "J_A" ] || {
++		[ -n "$_json_no_warning" ] || \
++			echo "WARNING: Not in an array" >&2
++		return 1
++	}
++	_json_add_generic string "" "$1" "$cur"
++}
++
+ json_add_int() {
+ 	local cur
+ 	_json_get_var cur JSON_CUR
+ 	_json_add_generic int "$1" "$2" "$cur"
+ }
+ 
++json_push_int() {
++	local cur
++	_json_get_var cur JSON_CUR
++	[ "${cur%%[0-9]*}" = "J_A" ] || {
++		[ -n "$_json_no_warning" ] || \
++			echo "WARNING: Not in an array" >&2
++		return 1
++	}
++	_json_add_generic int "" "$1" "$cur"
++}
++
+ json_add_boolean() {
+ 	local cur
+ 	_json_get_var cur JSON_CUR
+ 	_json_add_generic boolean "$1" "$2" "$cur"
+ }
+ 
++json_push_boolean() {
++	local cur
++	_json_get_var cur JSON_CUR
++	[ "${cur%%[0-9]*}" = "J_A" ] || {
++		[ -n "$_json_no_warning" ] || \
++			echo "WARNING: Not in an array" >&2
++		return 1
++	}
++	_json_add_generic boolean "" "$1" "$cur"
++}
++
+ json_add_double() {
+ 	local cur
+ 	_json_get_var cur JSON_CUR
+ 	_json_add_generic double "$1" "$2" "$cur"
+ }
+ 
++json_push_double() {
++	local cur
++	_json_get_var cur JSON_CUR
++	[ "${cur%%[0-9]*}" = "J_A" ] || {
++		[ -n "$_json_no_warning" ] || \
++			echo "WARNING: Not in an array" >&2
++		return 1
++	}
++	_json_add_generic double "" "$1" "$cur"
++}
++
+ json_add_null() {
+ 	local cur
+ 	_json_get_var cur JSON_CUR
+ 	_json_add_generic null "$1" "" "$cur"
+ }
+ 
++json_push_null() {
++	local cur
++	_json_get_var cur JSON_CUR
++	[ "${cur%%[0-9]*}" = "J_A" ] || {
++		[ -n "$_json_no_warning" ] || \
++			echo "WARNING: Not in an array" >&2
++		return 1
++	}
++	_json_add_generic null "" "" "$cur"
++}
++
+ json_add_fields() {
+ 	while [ "$#" -gt 0 ]; do
+ 		local field="$1"
+@@ -197,6 +252,20 @@ json_add_fields() {
+ 	done
+ }
+ 
++json_get_index() {
++	local __dest="$1"
++	local __cur __parent __seq
++	_json_get_var __cur JSON_CUR
++	_json_get_var __parent "U_$__cur"
++	if [ "${__parent%%[0-9]*}" != "J_A" ]; then
++		[ -n "$_json_no_warning" ] || \
++			echo "WARNING: Not inside an array" >&2
++		return 1
++	fi
++	__seq="S_$__parent"
++	eval "export -- \"$__dest=\${$__seq}\"; [ -n \"\${$__seq+x}\" ]"
++}
++
+ # functions read access to json variables
+ 
+ json_compact() {
+@@ -222,6 +291,7 @@ json_dump() {
+ }
+ 
+ json_get_type() {
++	# target=$2
+ 	local __dest="$1"
+ 	local __cur
+ 
+@@ -291,11 +361,11 @@ json_select() {
+ 	local type
+ 	local cur
+ 
+-	[ -z "$1" ] && {
++	[ -z "$target" ] && {
+ 		_json_set_var JSON_CUR "J_V"
+ 		return 0
+ 	}
+-	[[ "$1" == ".." ]] && {
++	[[ "$target" == ".." ]] && {
+ 		_json_get_var cur JSON_CUR
+ 		_json_get_var cur "U_$cur"
+ 		_json_set_var JSON_CUR "$cur"
+@@ -309,13 +379,15 @@ json_select() {
+ 		;;
+ 		*)
+ 			[ -n "$_json_no_warning" ] || \
+-				echo "WARNING: Variable '$target' does not exist or is not an array/object"
++				echo "WARNING: Variable '$target' does not exist or is not an array/object" >&2
+ 			return 1
+ 		;;
+ 	esac
+ }
+ 
+ json_is_a() {
++	# target=$1
++	# type=$2
+ 	local type
+ 
+ 	json_get_type type "$1"
+diff --git a/udebug-remote.c b/udebug-remote.c
+index 7fa0b3a..c089f8f 100644
+--- a/udebug-remote.c
++++ b/udebug-remote.c
+@@ -66,7 +66,7 @@ int udebug_remote_buf_map(struct udebug *ctx, struct udebug_remote_buf *rb, uint
+ 		return -1;
+ 	}
+ 
+-	rb->pcap_iface = ~0;
++	rb->pcap_iface = ~0U;
+ 	rb->node.key = key;
+ 	avl_insert(&ctx->remote_rings, &rb->node);
+ 
+@@ -82,7 +82,7 @@ void udebug_remote_buf_unmap(struct udebug *ctx, struct udebug_remote_buf *rb)
+ 	udebug_buf_free(&rb->buf);
+ 	rb->poll = 0;
+ 	rb->node.key = NULL;
+-	rb->pcap_iface = ~0;
++	rb->pcap_iface = ~0U;
+ }
+ 
+ int udebug_remote_buf_set_poll(struct udebug *ctx, struct udebug_remote_buf *rb, bool val)
+@@ -150,13 +150,16 @@ rbuf_advance_read_head(struct udebug_remote_buf *rb, uint32_t head,
+ void udebug_remote_buf_set_start_time(struct udebug_remote_buf *rb, uint64_t ts)
+ {
+ 	struct udebug_hdr *hdr = rb->buf.hdr;
+-	uint32_t head = u32_get(&hdr->head);
+-	uint32_t start = rb->head, end = head;
++	uint32_t head, start, end;
+ 	uint32_t diff;
+ 
+ 	if (!hdr)
+ 		return;
+ 
++	head = u32_get(&hdr->head);
++	start = rb->head;
++	end = head;
++
+ 	rbuf_advance_read_head(rb, head, NULL);
+ 	while ((diff = u32_sub(end, start)) > 0) {
+ 		uint32_t cur = start + diff / 2;
+@@ -237,7 +240,7 @@ udebug_remote_buf_snapshot(struct udebug_remote_buf *rb)
+ 
+ 	s = calloc_a(sizeof(*s),
+ 		     &ptr_buf, ptr_size * sizeof(*ptr_buf),
+-		     &data_buf, data_size);
++		     &data_buf, (size_t)data_size);
+ 
+ 	s->data = memcpy(data_buf, udebug_buf_ptr(&rb->buf, data_start), data_size);
+ 	s->data_size = data_size;
+diff --git a/udebug.c b/udebug.c
+index e39a32c..9a4ccf4 100644
+--- a/udebug.c
++++ b/udebug.c
+@@ -19,6 +19,7 @@
+ #include <sys/types.h>
+ #include <sys/mman.h>
+ #include <sys/socket.h>
++#include <sys/stat.h>
+ #include <unistd.h>
+ #include <string.h>
+ #include <stdio.h>
+@@ -117,6 +118,11 @@ __udebug_buf_map(struct udebug_buf *buf, int fd)
+ {
+ 	unsigned int pad = 0;
+ 	void *ptr, *ptr2;
++	struct stat st;
++
++	if (fstat(fd, &st) < 0 ||
++	    (uint64_t)st.st_size < (uint64_t)buf->head_size + buf->data_size)
++		return -1;
+ 
+ #ifdef mips
+ 	pad = page_size;
+@@ -432,6 +438,12 @@ int udebug_buf_open(struct udebug_buf *buf, int fd, uint32_t ring_size, uint32_t
+ 	if (buf->ring_size > (1U << 24) || buf->data_size > (1U << 29))
+ 		return -1;
+ 
++	/* ring_size and data_size come from a peer and are used as power-of-two
++	 * masks when indexing the ring and data area; reject anything else. */
++	if (!buf->ring_size || (buf->ring_size & (buf->ring_size - 1)) ||
++	    !buf->data_size || (buf->data_size & (buf->data_size - 1)))
++		return -1;
++
+ 	if (__udebug_buf_map(buf, fd))
+ 		return -1;
+ 
+@@ -595,7 +607,7 @@ void udebug_entry_set_length(struct udebug_buf *buf, uint16_t len)
+ int udebug_entry_printf(struct udebug_buf *buf, const char *fmt, ...)
+ {
+ 	va_list ap;
+-	size_t ret;
++	int ret;
+ 
+ 	va_start(ap, fmt);
+ 	ret = udebug_entry_vprintf(buf, fmt, ap);
+@@ -625,14 +637,14 @@ int udebug_entry_vprintf(struct udebug_buf *buf, const char *fmt, va_list ap)
+ 	va_copy(ap2, ap);
+ 	len = vsnprintf(str, UDEBUG_MIN_ALLOC_LEN, fmt, ap2);
+ 	va_end(ap2);
+-	if (len <= UDEBUG_MIN_ALLOC_LEN)
++	if (len < UDEBUG_MIN_ALLOC_LEN)
+ 		goto out;
+ 
+ 	if (ptr->len + len > buf->data_size / 2)
+ 		return -1;
+ 
+ 	udebug_buf_alloc(buf, ofs, len + 1);
+-	len = vsnprintf(str, len, fmt, ap);
++	len = vsnprintf(str, len + 1, fmt, ap);
+ 
+ out:
+ 	ptr->len += len;
+diff --git a/uloop-epoll.c b/uloop-epoll.c
+index d7b3acf..638879f 100644
+--- a/uloop-epoll.c
++++ b/uloop-epoll.c
+@@ -52,6 +52,9 @@ static int register_poll(struct uloop_fd *fd, unsigned int flags)
+ 	if (flags & ULOOP_EDGE_TRIGGER)
+ 		ev.events |= EPOLLET;
+ 
++	if (flags & ULOOP_PRIORITY)
++		ev.events |= EPOLLPRI;
++
+ 	ev.data.ptr = fd;
+ 
+ 	return epoll_ctl(poll_fd, op, fd->fd, &ev);
+@@ -85,7 +88,7 @@ static int uloop_fetch_events(int timeout)
+ 				uloop_fd_delete(u);
+ 		}
+ 
+-		if(!(events[n].events & (EPOLLRDHUP|EPOLLIN|EPOLLOUT|EPOLLERR|EPOLLHUP))) {
++		if(!(events[n].events & (EPOLLRDHUP|EPOLLIN|EPOLLOUT|EPOLLERR|EPOLLHUP|EPOLLPRI))) {
+ 			cur->fd = NULL;
+ 			continue;
+ 		}
+@@ -99,6 +102,9 @@ static int uloop_fetch_events(int timeout)
+ 		if(events[n].events & EPOLLOUT)
+ 			ev |= ULOOP_WRITE;
+ 
++		if(events[n].events & EPOLLPRI)
++			ev |= ULOOP_PRIORITY;
++
+ 		cur->events = ev;
+ 	}
+ 
+@@ -162,14 +168,14 @@ err:
+ 
+ static int timer_remove(struct uloop_interval *tm)
+ {
+-	int ret = __uloop_fd_delete(&tm->priv.ufd);
++	if (!tm->priv.ufd.registered)
++		return -1;
+ 
+-	if (ret == 0) {
+-		close(tm->priv.ufd.fd);
+-		memset(&tm->priv.ufd, 0, sizeof(tm->priv.ufd));
+-	}
++	uloop_fd_delete(&tm->priv.ufd);
++	close(tm->priv.ufd.fd);
++	memset(&tm->priv.ufd, 0, sizeof(tm->priv.ufd));
+ 
+-	return ret;
++	return 0;
+ }
+ 
+ static int64_t timer_next(struct uloop_interval *tm)
+diff --git a/uloop-kqueue.c b/uloop-kqueue.c
+index c81f815..9bd6b34 100644
+--- a/uloop-kqueue.c
++++ b/uloop-kqueue.c
+@@ -50,25 +50,30 @@ static uint16_t get_flags(unsigned int flags, unsigned int mask)
+ 
+ static struct kevent events[ULOOP_MAX_EVENTS];
+ 
+-static int register_kevent(struct uloop_fd *fd, unsigned int flags)
++static int register_poll(struct uloop_fd *fd, unsigned int flags)
+ {
+ 	struct timespec timeout = { 0, 0 };
+-	struct kevent ev[2];
++	unsigned int registered = fd->flags;
++	struct kevent ev[4];
+ 	int nev = 0;
+-	unsigned int fl = 0;
+ 	unsigned int changed;
+ 	uint16_t kflags;
+ 
+-	if (flags & ULOOP_EDGE_DEFER)
+-		flags &= ~ULOOP_EDGE_TRIGGER;
++	/* EV_ADD does not change EV_CLEAR on a filter that already exists */
++	if ((flags ^ registered) & ULOOP_EDGE_TRIGGER) {
++		if (registered & ULOOP_READ)
++			EV_SET(&ev[nev++], fd->fd, EVFILT_READ, EV_DELETE, 0, 0, fd);
++		if (registered & ULOOP_WRITE)
++			EV_SET(&ev[nev++], fd->fd, EVFILT_WRITE, EV_DELETE, 0, 0, fd);
++		registered = 0;
++	}
+ 
+-	changed = flags ^ fd->flags;
+-	if (changed & ULOOP_EDGE_TRIGGER)
++	changed = flags ^ registered;
++
++	/* epoll re-arms an edge triggered descriptor on every EPOLL_CTL_MOD */
++	if (flags & ULOOP_EDGE_TRIGGER)
+ 		changed |= flags;
+ 
+-	if (!changed)
+-		return 0;
+-
+ 	if (changed & ULOOP_READ) {
+ 		kflags = get_flags(flags, ULOOP_READ);
+ 		EV_SET(&ev[nev++], fd->fd, EVFILT_READ, kflags, 0, 0, fd);
+@@ -79,25 +84,15 @@ static int register_kevent(struct uloop_fd *fd, unsigned int flags)
+ 		EV_SET(&ev[nev++], fd->fd, EVFILT_WRITE, kflags, 0, 0, fd);
+ 	}
+ 
+-	if (!flags)
+-		fl |= EV_DELETE;
++	if (!nev)
++		return 0;
+ 
+-	if (kevent(poll_fd, ev, nev, NULL, fl, &timeout) == -1)
++	if (kevent(poll_fd, ev, nev, NULL, 0, &timeout) == -1)
+ 		return -1;
+ 
+ 	return 0;
+ }
+ 
+-static int register_poll(struct uloop_fd *fd, unsigned int flags)
+-{
+-	if (flags & ULOOP_EDGE_TRIGGER)
+-		flags |= ULOOP_EDGE_DEFER;
+-	else
+-		flags &= ~ULOOP_EDGE_DEFER;
+-
+-	return register_kevent(fd, flags);
+-}
+-
+ static int __uloop_fd_delete(struct uloop_fd *fd)
+ {
+ 	return register_poll(fd, 0);
+@@ -120,10 +115,91 @@ static int64_t get_timestamp_us(void)
+ #endif
+ }
+ 
++static bool fd_hangup(int fd)
++{
++	struct sockaddr_storage ss;
++	socklen_t len = sizeof(ss);
++	struct stat st;
++
++	if (fstat(fd, &st) || !S_ISSOCK(st.st_mode))
++		return true;
++
++	/* fails once both directions of the connection are shut down */
++	return getpeername(fd, (struct sockaddr *)&ss, &len) != 0;
++}
++
++static bool kevent_is_error(struct kevent *kev, struct uloop_fd *u)
++{
++	if (kev->flags & EV_ERROR)
++		return true;
++
++	if (!(kev->flags & EV_EOF))
++		return false;
++
++	/*
++	 * fflags holds a pending socket error. Otherwise, EOF is a hangup
++	 * (EPOLLHUP) unless only the peer of a socket stopped sending
++	 * (EPOLLRDHUP).
++	 */
++	return kev->fflags || fd_hangup(u->fd);
++}
++
++/*
++ * kqueue reports read and write readiness as separate events, epoll as one.
++ * Merge them, so that a callback runs once per descriptor and batch.
++ */
++static struct uloop_fd_event *uloop_fd_event_get(struct uloop_fd *u, int *nev)
++{
++	struct uloop_fd_event *cur;
++	int i;
++
++	for (i = 0; i < *nev; i++)
++		if (cur_fds[i].fd == u)
++			return &cur_fds[i];
++
++	cur = &cur_fds[(*nev)++];
++	cur->fd = u;
++	cur->events = 0;
++
++	return cur;
++}
++
++struct uloop_timer_batch {
++	struct uloop_timer_batch *next;
++	struct uloop_interval *tm[ULOOP_MAX_EVENTS];
++	int64_t expirations[ULOOP_MAX_EVENTS];
++	int n;
++};
++
++/* batches whose callbacks run, innermost first; a callback may nest uloop_run() */
++static struct uloop_timer_batch *timer_batches;
++
++static void uloop_timer_batch_run(struct uloop_timer_batch *batch)
++{
++	struct uloop_interval *tm;
++	int i;
++
++	batch->next = timer_batches;
++	timer_batches = batch;
++
++	for (i = 0; i < batch->n; i++) {
++		tm = batch->tm[i];
++		if (!tm)
++			continue;
++
++		tm->priv.time.fired = get_timestamp_us();
++		tm->expirations += batch->expirations[i];
++		tm->cb(tm);
++	}
++
++	timer_batches = batch->next;
++}
++
+ static int uloop_fetch_events(int timeout)
+ {
++	struct uloop_timer_batch batch = {};
+ 	struct timespec ts;
+-	int nfds, n;
++	int nfds, nev = 0, n;
+ 
+ 	if (timeout >= 0) {
+ 		ts.tv_sec = timeout / 1000;
+@@ -132,48 +208,42 @@ static int uloop_fetch_events(int timeout)
+ 
+ 	nfds = kevent(poll_fd, NULL, 0, events, ARRAY_SIZE(events), timeout >= 0 ? &ts : NULL);
+ 	for (n = 0; n < nfds; n++) {
+-		if (events[n].filter == EVFILT_TIMER) {
+-			struct uloop_interval *tm = events[n].udata;
+-
+-			tm->priv.time.fired = get_timestamp_us();
+-			tm->expirations += events[n].data;
+-			tm->cb(tm);
++		struct kevent *kev = &events[n];
++		struct uloop_fd_event *cur;
++		struct uloop_fd *u;
+ 
++		if (kev->filter == EVFILT_TIMER) {
++			batch.tm[batch.n] = kev->udata;
++			batch.expirations[batch.n++] = kev->data;
+ 			continue;
+ 		}
+ 
+-		struct uloop_fd_event *cur = &cur_fds[n];
+-		struct uloop_fd *u = events[n].udata;
+-		unsigned int ev = 0;
+-
+-		cur->fd = u;
+-		if (!u)
++		u = kev->udata;
++		if (!u || (kev->filter != EVFILT_READ && kev->filter != EVFILT_WRITE))
+ 			continue;
+ 
+-		if (events[n].flags & EV_ERROR) {
++		cur = uloop_fd_event_get(u, &nev);
++		cur->events |= kev->filter == EVFILT_READ ? ULOOP_READ : ULOOP_WRITE;
++
++		if (kev->flags & EV_EOF)
++			u->eof = true;
++
++		if (kevent_is_error(kev, u)) {
+ 			u->error = true;
+ 			if (!(u->flags & ULOOP_ERROR_CB))
+ 				uloop_fd_delete(u);
+ 		}
+-
+-		if(events[n].filter == EVFILT_READ)
+-			ev |= ULOOP_READ;
+-		else if (events[n].filter == EVFILT_WRITE)
+-			ev |= ULOOP_WRITE;
+-
+-		if (events[n].flags & EV_EOF)
+-			u->eof = true;
+-		else if (!ev)
+-			cur->fd = NULL;
+-
+-		cur->events = ev;
+-		if (u->flags & ULOOP_EDGE_DEFER) {
+-			u->flags &= ~ULOOP_EDGE_DEFER;
+-			u->flags |= ULOOP_EDGE_TRIGGER;
+-			register_kevent(u, u->flags);
+-		}
+ 	}
+-	return nfds;
++
++	/*
++	 * Publish the descriptor events before the interval callbacks run, so
++	 * that uloop_fd_delete() from a callback drops the pending event. A
++	 * nested uloop_run() may consume some of them, so return what is left.
++	 */
++	cur_nfds = nev;
++	uloop_timer_batch_run(&batch);
++
++	return cur_nfds;
+ }
+ 
+ static int timer_register(struct uloop_interval *tm, unsigned int msecs)
+@@ -183,14 +253,22 @@ static int timer_register(struct uloop_interval *tm, unsigned int msecs)
+ 	tm->priv.time.msecs = msecs;
+ 	tm->priv.time.fired = get_timestamp_us();
+ 
+-	EV_SET(&ev, (uintptr_t)tm, EVFILT_TIMER, EV_ADD, NOTE_USECONDS, msecs * 1000, tm);
++	EV_SET(&ev, (uintptr_t)tm, EVFILT_TIMER, EV_ADD, NOTE_USECONDS,
++	       (int64_t)msecs * 1000, tm);
+ 
+ 	return kevent(poll_fd, &ev, 1, NULL, 0, NULL);
+ }
+ 
+ static int timer_remove(struct uloop_interval *tm)
+ {
++	struct uloop_timer_batch *batch;
+ 	struct kevent ev;
++	int i;
++
++	for (batch = timer_batches; batch; batch = batch->next)
++		for (i = 0; i < batch->n; i++)
++			if (batch->tm[i] == tm)
++				batch->tm[i] = NULL;
+ 
+ 	EV_SET(&ev, (uintptr_t)tm, EVFILT_TIMER, EV_DELETE, 0, 0, NULL);
+ 
+@@ -201,9 +279,13 @@ static int64_t timer_next(struct uloop_interval *tm)
+ {
+ 	int64_t t1 = tm->priv.time.fired;
+ 	int64_t t2 = get_timestamp_us();
++	int64_t step = (int64_t)tm->priv.time.msecs * 1000;
++
++	if (step <= 0)
++		return 0;
+ 
+ 	while (t1 < t2)
+-		t1 += tm->priv.time.msecs * 1000;
++		t1 += step;
+ 
+ 	return (t1 - t2) / 1000;
+ }
+diff --git a/uloop.c b/uloop.c
+index da6f690..cdab7ed 100644
+--- a/uloop.c
++++ b/uloop.c
+@@ -27,12 +27,15 @@
+ #include <fcntl.h>
+ #include <stdbool.h>
+ #include <limits.h>
++#include <signal.h>
+ 
+ #include "uloop.h"
+ #include "utils.h"
+ 
+ #ifdef USE_KQUEUE
+ #include <sys/event.h>
++#include <sys/socket.h>
++#include <sys/stat.h>
+ #endif
+ #ifdef USE_EPOLL
+ #include <sys/epoll.h>
+@@ -59,11 +62,19 @@ static struct list_head timeouts = LIST_HEAD_INIT(timeouts);
+ static struct list_head processes = LIST_HEAD_INIT(processes);
+ static struct list_head signals = LIST_HEAD_INIT(signals);
+ 
++/*
++ * Entries the signal and process dispatch loops are about to visit. A callback
++ * may delete (and free) an arbitrary sibling entry; the matching *_delete()
++ * advances these so the loops never dereference a freed entry.
++ */
++static struct uloop_signal *signal_next;
++static struct uloop_process *process_next;
++
+ static int poll_fd = -1;
+-bool uloop_cancelled = false;
++volatile sig_atomic_t uloop_cancelled = 0;
+ bool uloop_handle_sigchld = true;
+-static int uloop_status = 0;
+-static bool do_sigchld = false;
++static volatile sig_atomic_t uloop_status = 0;
++static volatile sig_atomic_t do_sigchld = 0;
+ 
+ static struct uloop_fd_event cur_fds[ULOOP_MAX_EVENTS];
+ static int cur_fd, cur_nfds;
+@@ -84,17 +95,25 @@ int uloop_fd_add(struct uloop_fd *sock, unsigned int flags);
+ static void set_signo(uint64_t *signums, int signo)
+ {
+ 	if (signo >= 1 && signo <= 64)
+-		*signums |= (1u << (signo - 1));
++		*signums |= (UINT64_C(1) << (signo - 1));
+ }
+ 
+ static bool get_signo(uint64_t signums, int signo)
+ {
+-	return (signo >= 1) && (signo <= 64) && (signums & (1u << (signo - 1)));
++	return (signo >= 1) && (signo <= 64) && (signums & (UINT64_C(1) << (signo - 1)));
++}
++
++static struct uloop_signal *uloop_signal_next_entry(struct uloop_signal *s)
++{
++	if (list_is_last(&s->list, &signals))
++		return NULL;
++
++	return list_next_entry(s, list);
+ }
+ 
+ static void signal_consume(struct uloop_fd *fd, unsigned int events)
+ {
+-	struct uloop_signal *usig, *usig_next;
++	struct uloop_signal *usig;
+ 	uint64_t signums = 0;
+ 	uint8_t buf[32];
+ 	ssize_t nsigs;
+@@ -107,9 +126,14 @@ static void signal_consume(struct uloop_fd *fd, unsigned int events)
+ 	}
+ 	while (nsigs > 0);
+ 
+-	list_for_each_entry_safe(usig, usig_next, &signals, list)
++	signal_next = list_empty(&signals) ? NULL :
++		list_first_entry(&signals, struct uloop_signal, list);
++
++	while ((usig = signal_next) != NULL) {
++		signal_next = uloop_signal_next_entry(usig);
+ 		if (get_signo(signums, usig->signo))
+ 			usig->cb(usig);
++	}
+ }
+ 
+ static int waker_pipe = -1;
+@@ -120,8 +144,15 @@ static struct uloop_fd waker_fd = {
+ 
+ static void waker_init_fd(int fd)
+ {
+-	fcntl(fd, F_SETFD, fcntl(fd, F_GETFD) | FD_CLOEXEC);
+-	fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
++	int flags;
++
++	flags = fcntl(fd, F_GETFD);
++	if (flags >= 0)
++		fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
++
++	flags = fcntl(fd, F_GETFL);
++	if (flags >= 0)
++		fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+ }
+ 
+ static int waker_init(void)
+@@ -234,16 +265,16 @@ static void uloop_run_events(int64_t timeout)
+ 
+ int uloop_fd_add(struct uloop_fd *sock, unsigned int flags)
+ {
+-	unsigned int fl;
++	int fl;
+ 	int ret;
+ 
+-	if (!(flags & (ULOOP_READ | ULOOP_WRITE)))
++	if (!(flags & (ULOOP_READ | ULOOP_WRITE | ULOOP_PRIORITY)))
+ 		return uloop_fd_delete(sock);
+ 
+ 	if (!sock->registered && !(flags & ULOOP_BLOCKING)) {
+ 		fl = fcntl(sock->fd, F_GETFL, 0);
+-		fl |= O_NONBLOCK;
+-		fcntl(sock->fd, F_SETFL, fl);
++		if (fl >= 0)
++			fcntl(sock->fd, F_SETFL, fl | O_NONBLOCK);
+ 	}
+ 
+ 	ret = register_poll(sock, flags);
+@@ -409,11 +440,22 @@ int uloop_process_add(struct uloop_process *p)
+ 	return 0;
+ }
+ 
++static struct uloop_process *uloop_process_next_entry(struct uloop_process *p)
++{
++	if (list_is_last(&p->list, &processes))
++		return NULL;
++
++	return list_next_entry(p, list);
++}
++
+ int uloop_process_delete(struct uloop_process *p)
+ {
+ 	if (!p->pending)
+ 		return -1;
+ 
++	if (process_next == p)
++		process_next = uloop_process_next_entry(p);
++
+ 	list_del(&p->list);
+ 	p->pending = false;
+ 
+@@ -422,11 +464,11 @@ int uloop_process_delete(struct uloop_process *p)
+ 
+ static void uloop_handle_processes(void)
+ {
+-	struct uloop_process *p, *tmp;
++	struct uloop_process *p;
+ 	pid_t pid;
+ 	int ret;
+ 
+-	do_sigchld = false;
++	do_sigchld = 0;
+ 
+ 	while (1) {
+ 		pid = waitpid(-1, &ret, WNOHANG);
+@@ -434,9 +476,14 @@ static void uloop_handle_processes(void)
+ 			continue;
+ 
+ 		if (pid <= 0)
+-			return;
++			break;
++
++		process_next = list_empty(&processes) ? NULL :
++			list_first_entry(&processes, struct uloop_process, list);
++
++		while ((p = process_next) != NULL) {
++			process_next = uloop_process_next_entry(p);
+ 
+-		list_for_each_entry_safe(p, tmp, &processes, list) {
+ 			if (p->pid < pid)
+ 				continue;
+ 
+@@ -448,6 +495,7 @@ static void uloop_handle_processes(void)
+ 		}
+ 	}
+ 
++	process_next = NULL;
+ }
+ 
+ int uloop_interval_set(struct uloop_interval *timer, unsigned int msecs)
+@@ -470,7 +518,7 @@ static void uloop_signal_wake(int signo)
+ 	uint8_t sigbyte = signo;
+ 
+ 	if (signo == SIGCHLD)
+-		do_sigchld = true;
++		do_sigchld = 1;
+ 
+ 	do {
+ 		if (write(waker_pipe, &sigbyte, 1) < 0) {
+@@ -580,14 +628,34 @@ int uloop_signal_add(struct uloop_signal *s)
+ 
+ int uloop_signal_delete(struct uloop_signal *s)
+ {
++	struct uloop_signal *tmp;
++
+ 	if (!s->pending)
+ 		return -1;
+ 
++	if (signal_next == s)
++		signal_next = uloop_signal_next_entry(s);
++
+ 	list_del(&s->list);
+ 	s->pending = false;
+ 
+-	if (s->orig.sa_handler != uloop_signal_wake)
+-		sigaction(s->signo, &s->orig, NULL);
++	/* Only the first watcher registered for a signal saved the real
++	 * original disposition; later ones saved uloop_signal_wake. */
++	if (s->orig.sa_handler == uloop_signal_wake)
++		return 0;
++
++	list_for_each_entry(tmp, &signals, list) {
++		if (tmp->signo != s->signo)
++			continue;
++
++		/* Other watchers remain for this signal, hand the saved
++		 * disposition over to one of them so it can be restored once
++		 * the last watcher is removed. */
++		tmp->orig = s->orig;
++		return 0;
++	}
++
++	sigaction(s->signo, &s->orig, NULL);
+ 
+ 	return 0;
+ }
+@@ -662,7 +730,7 @@ int uloop_run_timeout(int timeout)
+ 	uloop_run_depth++;
+ 
+ 	uloop_status = 0;
+-	uloop_cancelled = false;
++	uloop_cancelled = 0;
+ 	do {
+ 		uloop_process_timeouts();
+ 
+diff --git a/uloop.h b/uloop.h
+index 4313dfe..0087dbc 100644
+--- a/uloop.h
++++ b/uloop.h
+@@ -49,15 +49,13 @@ typedef void (*uloop_signal_handler)(struct uloop_signal *s);
+ #define ULOOP_EDGE_TRIGGER	(1 << 2)
+ #define ULOOP_BLOCKING		(1 << 3)
+ 
+-#define ULOOP_EVENT_MASK	(ULOOP_READ | ULOOP_WRITE)
++#define ULOOP_ERROR_CB		(1 << 6)
++#define ULOOP_PRIORITY		(1 << 7)
+ 
+ /* internal flags */
+ #define ULOOP_EVENT_BUFFERED	(1 << 4)
+-#ifdef USE_KQUEUE
+-#define ULOOP_EDGE_DEFER	(1 << 5)
+-#endif
+ 
+-#define ULOOP_ERROR_CB		(1 << 6)
++#define ULOOP_EVENT_MASK	(ULOOP_READ | ULOOP_WRITE | ULOOP_PRIORITY)
+ 
+ struct uloop_fd
+ {
+@@ -111,7 +109,7 @@ struct uloop_signal
+ 	int signo;
+ };
+ 
+-extern bool uloop_cancelled;
++extern volatile sig_atomic_t uloop_cancelled;
+ extern bool uloop_handle_sigchld;
+ extern uloop_fd_handler uloop_fd_set_cb;
+ 
+@@ -139,7 +137,7 @@ bool uloop_cancelling(void);
+ 
+ static inline void uloop_end(void)
+ {
+-	uloop_cancelled = true;
++	uloop_cancelled = 1;
+ }
+ 
+ int uloop_init(void);
+diff --git a/usock.c b/usock.c
+index 15b6988..663d4c5 100644
+--- a/usock.c
++++ b/usock.c
+@@ -27,19 +27,28 @@
+ #include <errno.h>
+ #include <string.h>
+ #include <stdbool.h>
++#include <stdint.h>
+ #include <stdio.h>
+-#include <poll.h>
++#include <limits.h>
+ 
+ #include "usock.h"
+ #include "utils.h"
+ 
+ static void usock_set_flags(int sock, unsigned int type)
+ {
+-	if (!(type & USOCK_NOCLOEXEC))
+-		fcntl(sock, F_SETFD, fcntl(sock, F_GETFD) | FD_CLOEXEC);
++	int flags;
+ 
+-	if (type & USOCK_NONBLOCK)
+-		fcntl(sock, F_SETFL, fcntl(sock, F_GETFL) | O_NONBLOCK);
++	if (!(type & USOCK_NOCLOEXEC)) {
++		flags = fcntl(sock, F_GETFD);
++		if (flags >= 0)
++			fcntl(sock, F_SETFD, flags | FD_CLOEXEC);
++	}
++
++	if (type & USOCK_NONBLOCK) {
++		flags = fcntl(sock, F_GETFL);
++		if (flags >= 0)
++			fcntl(sock, F_SETFL, flags | O_NONBLOCK);
++	}
+ }
+ 
+ static int usock_connect(int type, struct sockaddr *sa, int sa_len, int family, int socktype, bool server)
+@@ -106,13 +115,21 @@ usock_inet_notimeout(int type, struct addrinfo *result, void *addr)
+ static int poll_restart(struct pollfd *fds, int nfds, int timeout)
+ {
+ 	struct timespec ts, cur;
++	int64_t remaining;
+ 	int msec = timeout % 1000;
+ 	int ret;
+ 
++	if (timeout < 0) {
++		do {
++			ret = poll(fds, nfds, timeout);
++		} while (ret < 0 && (errno == EINTR || errno == EAGAIN));
++		return ret;
++	}
++
+ 	clock_gettime(CLOCK_MONOTONIC, &ts);
+ 
+ 	ts.tv_nsec += msec * 1000000;
+-	if (ts.tv_nsec > 1000000000) {
++	if (ts.tv_nsec >= 1000000000) {
+ 		ts.tv_sec++;
+ 		ts.tv_nsec -= 1000000000;
+ 	}
+@@ -124,13 +141,67 @@ static int poll_restart(struct pollfd *fds, int nfds, int timeout)
+ 			return ret;
+ 
+ 		clock_gettime(CLOCK_MONOTONIC, &cur);
+-		timeout = (ts.tv_sec - cur.tv_sec) * 1000;
+-		timeout += (ts.tv_nsec - cur.tv_nsec) / 1000000;
+-		if (timeout <= 0)
++		remaining = ((int64_t)ts.tv_sec - (int64_t)cur.tv_sec) * 1000;
++		remaining += (ts.tv_nsec - cur.tv_nsec) / 1000000;
++		if (remaining <= 0)
+ 			return 0;
++		timeout = remaining > INT_MAX ? INT_MAX : (int)remaining;
+ 	}
+ }
+ 
++static int usock_check_connect(int fd)
++{
++	int err = 0;
++	socklen_t len = sizeof(err);
++
++	if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len))
++		return -1;
++
++	return err ? -1 : 0;
++}
++
++static int usock_timeout_remaining(struct timespec *deadline)
++{
++	struct timespec cur;
++	int64_t msec;
++
++	clock_gettime(CLOCK_MONOTONIC, &cur);
++	msec = ((int64_t)deadline->tv_sec - (int64_t)cur.tv_sec) * 1000;
++	msec += (deadline->tv_nsec - cur.tv_nsec) / 1000000;
++
++	if (msec > INT_MAX)
++		return INT_MAX;
++
++	return msec > 0 ? (int)msec : 0;
++}
++
++#define USOCK_MAX_CANDIDATES 8
++#define USOCK_CONNECT_DELAY_MS 250
++
++static int usock_addr_interleave(struct addrinfo *result,
++				 struct addrinfo **candidates, int max)
++{
++	struct addrinfo *v6[USOCK_MAX_CANDIDATES], *v4[USOCK_MAX_CANDIDATES];
++	struct addrinfo *rp;
++	int n_v6 = 0, n_v4 = 0, n = 0, i;
++
++	for (rp = result; rp != NULL; rp = rp->ai_next) {
++		if (rp->ai_family == AF_INET6 && n_v6 < USOCK_MAX_CANDIDATES)
++			v6[n_v6++] = rp;
++		else if (rp->ai_family == AF_INET && n_v4 < USOCK_MAX_CANDIDATES)
++			v4[n_v4++] = rp;
++	}
++
++	for (i = 0; n < max && (i < n_v6 || i < n_v4); i++) {
++		if (i < n_v6 && n < max)
++			candidates[n++] = v6[i];
++		if (i < n_v4 && n < max)
++			candidates[n++] = v4[i];
++	}
++
++	return n;
++}
++
+ int usock_inet_timeout(int type, const char *host, const char *service,
+ 		       void *addr, int timeout)
+ {
+@@ -145,14 +216,14 @@ int usock_inet_timeout(int type, const char *host, const char *service,
+ 			| ((type & USOCK_SERVER) ? AI_PASSIVE : 0)
+ 			| ((type & USOCK_NUMERIC) ? AI_NUMERICHOST : 0),
+ 	};
+-	struct addrinfo *rp_v6 = NULL;
+-	struct addrinfo *rp_v4 = NULL;
+-	struct pollfd pfds[2] = {
+-	    { .fd = -1, .events = POLLOUT },
+-	    { .fd = -1, .events = POLLOUT },
+-	};
++	struct addrinfo *candidates[USOCK_MAX_CANDIDATES];
++	struct addrinfo *pfd_ai[USOCK_MAX_CANDIDATES];
++	struct pollfd pfds[USOCK_MAX_CANDIDATES];
++	struct timespec deadline;
++	int n_candidates, n_active = 0;
+ 	int sock = -1;
+-	int i;
++	int fd, delay, i, j;
++	int flags;
+ 
+ 	if (getaddrinfo(host, service, &hints, &result))
+ 		return -1;
+@@ -162,76 +233,95 @@ int usock_inet_timeout(int type, const char *host, const char *service,
+ 		goto free_addrinfo;
+ 	}
+ 
+-	for (rp = result; rp != NULL; rp = rp->ai_next) {
+-		if (rp->ai_family == AF_INET6 && !rp_v6)
+-			rp_v6 = rp;
+-		if (rp->ai_family == AF_INET && !rp_v4)
+-			rp_v4 = rp;
++	clock_gettime(CLOCK_MONOTONIC, &deadline);
++	deadline.tv_nsec += (timeout % 1000) * 1000000;
++	if (deadline.tv_nsec >= 1000000000) {
++		deadline.tv_sec++;
++		deadline.tv_nsec -= 1000000000;
+ 	}
++	deadline.tv_sec += timeout / 1000;
+ 
+-	if (!rp_v6 && !rp_v4)
++	n_candidates = usock_addr_interleave(result, candidates,
++					     USOCK_MAX_CANDIDATES);
++	if (!n_candidates)
+ 		goto out;
+ 
+-	if (rp_v6) {
+-		rp = rp_v6;
+-		pfds[0].fd = usock_connect(type | USOCK_NONBLOCK, rp->ai_addr,
+-					   rp->ai_addrlen, rp->ai_family,
+-					   socktype, server);
+-		if (pfds[0].fd < 0) {
+-			rp_v6 = NULL;
+-			goto try_v4;
+-		}
++	for (i = 0; i < n_candidates; i++) {
++		rp = candidates[i];
++		fd = usock_connect(type | USOCK_NONBLOCK, rp->ai_addr,
++				   rp->ai_addrlen, rp->ai_family,
++				   socktype, server);
++		if (fd < 0)
++			continue;
++
++		pfds[n_active] = (struct pollfd){ .fd = fd, .events = POLLOUT };
++		pfd_ai[n_active] = rp;
++		n_active++;
++
++		delay = usock_timeout_remaining(&deadline);
++		if (delay <= 0)
++			break;
++		if (i < n_candidates - 1 && delay > USOCK_CONNECT_DELAY_MS)
++			delay = USOCK_CONNECT_DELAY_MS;
++
++		poll_restart(pfds, n_active, delay);
++
++		for (j = n_active - 1; j >= 0; j--) {
++			if (!(pfds[j].revents & POLLOUT))
++				continue;
+ 
+-		if (timeout > 300) {
+-			if (poll_restart(pfds, 1, 300) == 1) {
+-				rp = rp_v6;
+-				sock = pfds[0].fd;
++			if (usock_check_connect(pfds[j].fd) == 0) {
++				sock = pfds[j].fd;
++				rp = pfd_ai[j];
+ 				goto out;
+ 			}
+-		}
+-		timeout -= 300;
+-	}
+ 
+-try_v4:
+-	if (rp_v4) {
+-		rp = rp_v4;
+-		pfds[1].fd = usock_connect(type | USOCK_NONBLOCK, rp->ai_addr,
+-						 rp->ai_addrlen, rp->ai_family,
+-						 socktype, server);
+-		if (pfds[1].fd < 0) {
+-			rp_v4 = NULL;
+-			if (!rp_v6)
+-				goto out;
+-			goto wait;
++			close(pfds[j].fd);
++			n_active--;
++			pfds[j] = pfds[n_active];
++			pfd_ai[j] = pfd_ai[n_active];
+ 		}
+ 	}
+ 
+-wait:
+-	poll_restart(pfds + !rp_v6, !!rp_v6 + !!rp_v4, timeout);
+-	if (pfds[0].revents & POLLOUT) {
+-		rp = rp_v6;
+-		sock = pfds[0].fd;
+-		goto out;
+-	}
++	while (n_active > 0) {
++		delay = usock_timeout_remaining(&deadline);
++		if (delay <= 0)
++			break;
+ 
+-	if (pfds[1].revents & POLLOUT) {
+-		rp = rp_v4;
+-		sock = pfds[1].fd;
+-		goto out;
++		poll_restart(pfds, n_active, delay);
++
++		for (j = n_active - 1; j >= 0; j--) {
++			if (!(pfds[j].revents & POLLOUT))
++				continue;
++
++			if (usock_check_connect(pfds[j].fd) == 0) {
++				sock = pfds[j].fd;
++				rp = pfd_ai[j];
++				goto out;
++			}
++
++			close(pfds[j].fd);
++			n_active--;
++			pfds[j] = pfds[n_active];
++			pfd_ai[j] = pfd_ai[n_active];
++		}
+ 	}
+ 
+ out:
+-	for (i = 0; i < 2; i++) {
+-		int fd = pfds[i].fd;
+-		if (fd >= 0 && fd != sock)
+-			close(fd);
++	for (j = 0; j < n_active; j++) {
++		if (pfds[j].fd != sock)
++			close(pfds[j].fd);
+ 	}
+ 
+-	if (!(type & USOCK_NONBLOCK))
+-		fcntl(sock, F_SETFL, fcntl(sock, F_GETFL) & ~O_NONBLOCK);
+-
+-	if (addr && sock >= 0)
+-		memcpy(addr, rp->ai_addr, rp->ai_addrlen);
++	if (sock >= 0) {
++		if (!(type & USOCK_NONBLOCK)) {
++			flags = fcntl(sock, F_GETFL);
++			if (flags >= 0)
++				fcntl(sock, F_SETFL, flags & ~O_NONBLOCK);
++		}
++		if (addr)
++			memcpy(addr, rp->ai_addr, rp->ai_addrlen);
++	}
+ free_addrinfo:
+ 	freeaddrinfo(result);
+ 	return sock;
+@@ -270,7 +360,7 @@ int usock_wait_ready(int fd, int msecs) {
+ 	fds[0].fd = fd;
+ 	fds[0].events = POLLOUT;
+ 
+-	res = poll(fds, 1, msecs);
++	res = poll_restart(fds, 1, msecs);
+ 	if (res < 0) {
+ 		return errno;
+ 	} else if (res == 0) {
+diff --git a/ustream-fd.c b/ustream-fd.c
+index b546fa1..fe4abc6 100644
+--- a/ustream-fd.c
++++ b/ustream-fd.c
+@@ -45,6 +45,7 @@ static void ustream_fd_set_read_blocked(struct ustream *s)
+ static void ustream_fd_read_pending(struct ustream_fd *sf, bool *more)
+ {
+ 	struct ustream *s = &sf->stream;
++	struct ustream_free_guard guard;
+ 	int buflen = 0;
+ 	ssize_t len;
+ 	char *buf;
+@@ -76,7 +77,11 @@ static void ustream_fd_read_pending(struct ustream_fd *sf, bool *more)
+ 			return;
+ 		}
+ 
++		ustream_free_guard_set(s, &guard);
+ 		ustream_fill_read(s, len);
++		if (ustream_free_guard_check(s, &guard))
++			return;
++
+ 		*more = true;
+ 	} while (1);
+ }
+@@ -116,13 +121,24 @@ static int ustream_fd_write(struct ustream *s, const char *buf, int buflen, bool
+ static bool __ustream_fd_poll(struct ustream_fd *sf, unsigned int events)
+ {
+ 	struct ustream *s = &sf->stream;
++	struct ustream_free_guard guard;
+ 	bool more = false;
+ 
+-	if (events & ULOOP_READ)
++	if (events & ULOOP_READ) {
++		ustream_free_guard_set(s, &guard);
+ 		ustream_fd_read_pending(sf, &more);
++		if (ustream_free_guard_check(s, &guard))
++			return more;
++	}
+ 
+ 	if (events & ULOOP_WRITE) {
+-		bool no_more = ustream_write_pending(s);
++		bool no_more;
++
++		ustream_free_guard_set(s, &guard);
++		no_more = ustream_write_pending(s);
++		if (ustream_free_guard_check(s, &guard))
++			return more;
++
+ 		if (no_more)
+ 			ustream_fd_set_uloop(s, false);
+ 	}
+diff --git a/ustream.c b/ustream.c
+index d200dba..ff2db4e 100644
+--- a/ustream.c
++++ b/ustream.c
+@@ -16,6 +16,7 @@
+  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+  */
+ 
++#include <limits.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <unistd.h>
+@@ -89,10 +90,34 @@ static void ustream_free_buffers(struct ustream_buf_list *l)
+ 	l->head = NULL;
+ 	l->tail = NULL;
+ 	l->data_tail = NULL;
++	l->data_bytes = 0;
++	l->buffers = 0;
++}
++
++void ustream_free_guard_set(struct ustream *s, struct ustream_free_guard *g)
++{
++	g->freed = false;
++	g->prev = s->free_flag;
++	s->free_flag = &g->freed;
++}
++
++bool ustream_free_guard_check(struct ustream *s, struct ustream_free_guard *g)
++{
++	if (g->freed) {
++		if (g->prev)
++			*g->prev = true;
++		return true;
++	}
++
++	s->free_flag = g->prev;
++	return false;
+ }
+ 
+ void ustream_free(struct ustream *s)
+ {
++	if (s->free_flag)
++		*s->free_flag = true;
++
+ 	if (s->free)
+ 		s->free(s);
+ 
+@@ -135,6 +160,7 @@ void ustream_init_defaults(struct ustream *s)
+ 	s->state_change.cb = ustream_state_change_cb;
+ 	s->write_error = false;
+ 	s->eof = false;
++	s->free_flag = NULL;
+ 	s->read_blocked = 0;
+ 
+ 	s->r.buffers = 0;
+@@ -322,11 +348,17 @@ void ustream_fill_read(struct ustream *s, int len)
+ 	} while (len);
+ 
+ 	if (s->notify_read) {
++		struct ustream_free_guard guard;
++
+ 		if (s->pending_cb & CB_PENDING_READ)
+ 			return;
+ 
+ 		s->pending_cb |= CB_PENDING_READ;
++		ustream_free_guard_set(s, &guard);
+ 		s->notify_read(s, s->r.data_bytes);
++		if (ustream_free_guard_check(s, &guard))
++			return;
++
+ 		s->pending_cb &= ~CB_PENDING_READ;
+ 	}
+ }
+@@ -407,8 +439,14 @@ bool ustream_write_pending(struct ustream *s)
+ 		buf = next;
+ 	}
+ 
+-	if (s->notify_write)
++	if (s->notify_write) {
++		struct ustream_free_guard guard;
++
++		ustream_free_guard_set(s, &guard);
+ 		s->notify_write(s, wr);
++		if (ustream_free_guard_check(s, &guard))
++			return true;
++	}
+ 
+ 	if (s->eof && wr && !s->w.data_bytes)
+ 		ustream_state_change(s);
+@@ -498,6 +536,8 @@ int ustream_vprintf(struct ustream *s, const char *format, va_list arg)
+ 			maxlen -= wr;
+ 			return ustream_write_buffered(s, buf, maxlen, wr);
+ 		} else {
++			if (maxlen == INT_MAX)
++				return 0;
+ 			buf = malloc(maxlen + 1);
+ 			if (!buf)
+ 				return 0;
+@@ -527,6 +567,8 @@ int ustream_vprintf(struct ustream *s, const char *format, va_list arg)
+ 	if (maxlen < buflen)
+ 		return wr;
+ 
++	if (maxlen == INT_MAX)
++		return wr;
+ 	buf = malloc(maxlen + 1);
+ 	if (!buf)
+ 		return wr;
+diff --git a/ustream.h b/ustream.h
+index b8443e5..6b81f22 100644
+--- a/ustream.h
++++ b/ustream.h
+@@ -55,7 +55,7 @@ struct ustream {
+ 	 * notify_read: (optional)
+ 	 * called by the ustream core to notify that new data is available
+ 	 * for reading.
+-	 * must not free the ustream from this callback
++	 * freeing the ustream from this callback is allowed
+ 	 */
+ 	void (*notify_read)(struct ustream *s, int bytes_new);
+ 
+@@ -63,7 +63,7 @@ struct ustream {
+ 	 * notify_write: (optional)
+ 	 * called by the ustream core to notify that some buffered data has
+ 	 * been written to the stream.
+-	 * must not free the ustream from this callback
++	 * freeing the ustream from this callback is allowed
+ 	 */
+ 	void (*notify_write)(struct ustream *s, int bytes);
+ 
+@@ -116,6 +116,7 @@ struct ustream {
+ 	bool write_error;
+ 	bool eof;
+ 	uint8_t pending_cb;
++	bool *free_flag;
+ 
+ 	enum read_blocked_reason read_blocked;
+ };
+@@ -186,6 +187,20 @@ static inline bool ustream_read_buf_full(struct ustream *s)
+ 
+ /*** --- functions only used by ustream implementations --- ***/
+ 
++/*
++ * Guard for invoking notify callbacks that may call ustream_free().
++ * ustream_free() signals the innermost active guard; a triggered guard
++ * forwards the signal to the next outer one, so every nested call site
++ * can bail out without touching the freed stream.
++ */
++struct ustream_free_guard {
++	bool freed;
++	bool *prev;
++};
++
++void ustream_free_guard_set(struct ustream *s, struct ustream_free_guard *g);
++bool ustream_free_guard_check(struct ustream *s, struct ustream_free_guard *g);
++
+ /* ustream_init_defaults: fill default callbacks and options */
+ void ustream_init_defaults(struct ustream *s);
+ 
+diff --git a/utils.c b/utils.c
+index 82af887..6d4c36c 100644
+--- a/utils.c
++++ b/utils.c
+@@ -38,14 +38,28 @@ void *__calloc_a(size_t len, ...)
+ 	void *ret;
+ 	void **cur_addr;
+ 	size_t cur_len;
+-	int alloc_len = 0;
++	size_t alloc_len = 0;
+ 	char *ptr;
+ 
+ 	va_start(ap, len);
+ 
+ 	va_copy(ap1, ap);
+-	foreach_arg(ap1, cur_addr, cur_len, &ret, len)
+-		alloc_len += (cur_len + C_PTR_ALIGN - 1 ) & C_PTR_MASK;
++	foreach_arg(ap1, cur_addr, cur_len, &ret, len) {
++		size_t aligned;
++
++		if (cur_len > SIZE_MAX - (C_PTR_ALIGN - 1)) {
++			va_end(ap1);
++			va_end(ap);
++			return NULL;
++		}
++		aligned = (cur_len + C_PTR_ALIGN - 1) & C_PTR_MASK;
++		if (aligned > SIZE_MAX - alloc_len) {
++			va_end(ap1);
++			va_end(ap);
++			return NULL;
++		}
++		alloc_len += aligned;
++	}
+ 	va_end(ap1);
+ 
+ 	ptr = calloc(1, alloc_len);
+diff --git a/utils.h b/utils.h
+index dacac6e..56b1757 100644
+--- a/utils.h
++++ b/utils.h
+@@ -249,6 +249,9 @@ int b64_decode(const void *src, void *dest, size_t dest_len);
+ 
+ static inline unsigned int cbuf_order(unsigned int x)
+ {
++	if (x <= 1)
++		return 0;
++
+ 	return 32 - __builtin_clz(x - 1);
+ }
+ 
+diff --git a/vlist.h b/vlist.h
+index 381fd97..81f0a72 100644
+--- a/vlist.h
++++ b/vlist.h
+@@ -43,7 +43,7 @@ struct vlist_node {
+ 
+ #define VLIST_TREE_INIT(_name, _comp, _update, _keep_old, _no_delete)	\
+ 	{								\
+-		.avl = AVL_TREE_INIT(_name.avl, _comp, false, NULL),	\
++		.avl = AVL_TREE_INIT(_name.avl, _comp, false, &_name),	\
+ 		.update = _update,					\
+ 		.version = 1,						\
+ 		.keep_old = _keep_old,					\

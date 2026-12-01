@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+config BR2_PACKAGE_UBOX
+	bool "ubox"
+	depends on !BR2_STATIC_LIBS
+	depends on BR2_TOOLCHAIN_HAS_SYNC_4
+	select BR2_PACKAGE_JSON_C
+	select BR2_PACKAGE_LIBUBOX
+	select BR2_PACKAGE_UBUS
+	select BR2_PACKAGE_UDEBUG
+	help
+	  OpenWrt's small system tools: logd (log ring buffer in RAM,
+	  read with logread) and kmodloader. Built from the vooon/ubox
+	  fork.
+
+	  https://github.com/vooon/ubox

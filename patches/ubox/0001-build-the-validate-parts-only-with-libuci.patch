@@ -1,0 +1,27 @@
+From: Odin OS <noreply@example.invalid>
+Subject: [PATCH] Build libvalidate and validate_data only when libuci is present
+
+Odin OS has no UCI; the rest of ubox does not need it.
+---
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 41294b7..57448db 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -42,6 +42,9 @@ INSTALL(TARGETS lsbloader
+ 	RUNTIME DESTINATION sbin
+ )
+ 
++# libvalidate and validate_data work on UCI data; skip them without libuci.
++FIND_LIBRARY(uci NAMES uci)
++IF(uci)
+ ADD_LIBRARY(validate SHARED validate/validate.c)
+ INSTALL(TARGETS validate
+ 	LIBRARY DESTINATION lib
+@@ -55,6 +58,7 @@ TARGET_LINK_LIBRARIES(validate_data ubox uci validate)
+ INSTALL(TARGETS validate_data
+ 	RUNTIME DESTINATION sbin
+ )
++ENDIF()
+ 
+ ADD_EXECUTABLE(logd log/logd.c log/syslog.c)
+ TARGET_LINK_LIBRARIES(logd ubox ubus udebug)

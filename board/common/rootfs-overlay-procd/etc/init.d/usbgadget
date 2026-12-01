@@ -1,0 +1,86 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: Apache-2.0
+// rc: start=40 stop=40
+//
+// USB device gadget with two functions:
+//   NCM  network, for SSH and the web panel (board is 192.168.42.1)
+//   MTP  file access to /data/rec and /data/log
+// The controller has six IN endpoints besides ep0; these two use four.
+// The IDs are the Linux Foundation's "multifunction composite gadget"
+// until Odin has its own.
+
+import { run, daemon } from 'odin.rc';
+import * as fs from 'fs';
+
+const G = '/sys/kernel/config/usb_gadget/odin';
+const FFS = '/dev/ffs-mtp';
+const USB_IP = '192.168.42.1';
+
+function put(path, value) {
+	return fs.writefile(path, value + '\n');
+}
+
+function bind() {
+	let udc = fs.lsdir('/sys/class/udc')?.[0];
+	if (!udc)
+		return false;
+	// Binding right after the role switch has been seen not to hold.
+	for (let i = 0; i < 5; i++) {
+		put(`${G}/UDC`, udc);
+		sleep(1000);
+		if (trim(fs.readfile(`${G}/UDC`) ?? '') == udc)
+			return true;
+	}
+	return false;
+}
+
+run({
+	name: 'usbgadget',
+
+	setup: function() {
+		if (fs.access('/proc/cviusb/otg_role'))
+			put('/proc/cviusb/otg_role', 'device');
+		if (!fs.access('/sys/kernel/config/usb_gadget') &&
+		    system([ 'mount', '-t', 'configfs', 'none', '/sys/kernel/config' ]) != 0)
+			return false;
+
+		for (let dir in [ G, `${G}/strings/0x409`, `${G}/configs`, `${G}/configs/c.1`,
+		                  `${G}/configs/c.1/strings/0x409`,
+		                  `${G}/functions/ncm.usb0`, `${G}/functions/ffs.mtp`, FFS ])
+			fs.mkdir(dir, 0755);
+
+		put(`${G}/idVendor`, '0x1d6b');
+		put(`${G}/idProduct`, '0x0104');
+		put(`${G}/strings/0x409/manufacturer`, 'Odin');
+		put(`${G}/strings/0x409/product`, 'Odin flight controller');
+		put(`${G}/strings/0x409/serialnumber`, 'ODIN0001');
+		put(`${G}/configs/c.1/strings/0x409/configuration`, 'NCM+MTP');
+		fs.symlink(`${G}/functions/ncm.usb0`, `${G}/configs/c.1/ncm.usb0`);
+		fs.symlink(`${G}/functions/ffs.mtp`, `${G}/configs/c.1/ffs.mtp`);
+
+		if (!fs.access(`${FFS}/ep0`) &&
+		    system([ 'mount', '-t', 'functionfs', 'mtp', FFS ]) != 0)
+			return false;
+	},
+
+	instances: () => ({
+		mtp: daemon([ '/usr/sbin/umtprd' ]),
+	}),
+
+	// The MTP daemon writes its descriptors first; binding works only
+	// after that, and the network device appears only once bound.
+	started: function() {
+		for (let i = 0; i < 50 && !fs.access(`${FFS}/ep1`); i++)
+			sleep(100);
+		if (!bind()) {
+			warn('usbgadget: not bound\n');
+			return false;
+		}
+		system([ 'ip', 'addr', 'replace', `${USB_IP}/24`, 'dev', 'usb0' ]);
+		system([ 'ip', 'link', 'set', 'usb0', 'up' ]);
+	},
+
+	stop: function() {
+		put(`${G}/UDC`, '');
+	},
+});

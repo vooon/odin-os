@@ -20,9 +20,10 @@ details or unpublished third-party material here.
 | Path | Contents |
 | --- | --- |
 | `buildroot/` | Upstream Buildroot, submodule pinned to an LTS tag. Never edit it; bump the tag instead |
-| `configs/` | One `<board>_defconfig` per board |
+| `configs/` | One `<board>_defconfig` per board; `_gcc14` builds with the mainline toolchain, `_procd` adds procd as init |
 | `board/<board>/` | Device tree, memory map, SD layout, overlays |
 | `board/common/<chip>/` | Files shared by all boards of a chip family |
+| `board/common/rootfs-overlay*` | Files added to the root filesystem: common ones, and the start-up scripts for each init (`-sysv`, `-procd`) |
 | `board/board.mk` | Hooks that copy board files into the bootloader sources before they build |
 | `patches/<package>/` | Patches for components we do not fork (Buildroot global patch directory) |
 | `package/` | Our packages: vendor components and our own tools |

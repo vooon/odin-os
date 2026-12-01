@@ -1,0 +1,15 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: Apache-2.0
+// rc: start=12 stop=89
+//
+// System log: logd keeps kernel and service messages in a ring buffer in
+// RAM; read it with logread.
+
+import { run, daemon } from 'odin.rc';
+
+run({
+	name: 'log',
+	instances: () => ({
+		logd: daemon([ '/usr/sbin/logd', '-S', '128' ], { respawn: [ '5', '1', '-1' ] }),
+	}),
+});

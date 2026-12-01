@@ -1,0 +1,5 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# procd's init runs this before it hands over to procd itself. OpenWrt
+# mounts its root overlay here; Odin OS has nothing to do at this point.
+exit 0

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+config BR2_PACKAGE_UDEBUG
+	bool "udebug"
+	depends on !BR2_STATIC_LIBS
+	depends on BR2_TOOLCHAIN_HAS_SYNC_4
+	select BR2_PACKAGE_LIBUBOX
+	select BR2_PACKAGE_UBUS
+	select BR2_PACKAGE_UCODE
+	help
+	  OpenWrt's debug ring buffer library and daemon. procd and
+	  logd link against libudebug.
+
+	  https://git.openwrt.org/project/udebug.git

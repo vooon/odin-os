@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+################################################################################
+#
+# procd
+#
+################################################################################
+
+PROCD_VERSION = 04943f8bd60000d98bb109647fa26d3d2dd990a4
+PROCD_SITE = $(call github,openwrt,procd,$(PROCD_VERSION))
+PROCD_LICENSE = GPL-2.0
+PROCD_LICENSE_FILES = COPYING
+PROCD_DEPENDENCIES = json-c libubox ubus udebug \
+	$(if $(BR2_PACKAGE_BUSYBOX),busybox)
+
+PROCD_CONF_OPTS = \
+	-DEARLY_PATH="/usr/sbin:/usr/bin:/sbin:/bin" \
+	-DSHOW_BOOT_ON_CONSOLE=1
+
+# procd starts /sbin/procd and /sbin/ubusd by their full paths.
+define PROCD_INSTALL_SBIN
+	for f in init procd askfirst udevtrigger upgraded; do \
+		rm -f $(TARGET_DIR)/sbin/$$f; \
+		mv $(TARGET_DIR)/usr/sbin/$$f $(TARGET_DIR)/sbin/$$f || exit 1; \
+	done
+	ln -sf ../usr/sbin/ubusd $(TARGET_DIR)/sbin/ubusd
+	$(INSTALL) -D -m 0644 $(PROCD_PKGDIR)/files/hotplug.json \
+		$(TARGET_DIR)/etc/hotplug.json
+	$(INSTALL) -D -m 0644 $(PROCD_PKGDIR)/files/inittab \
+		$(TARGET_DIR)/etc/inittab
+	$(INSTALL) -D -m 0755 $(PROCD_PKGDIR)/files/preinit \
+		$(TARGET_DIR)/etc/preinit
+	$(INSTALL) -D -m 0644 $(PROCD_PKGDIR)/files/rc.uc \
+		$(TARGET_DIR)/usr/share/ucode/odin/rc.uc
+	mkdir -p $(TARGET_DIR)/etc/rc.d $(TARGET_DIR)/etc/init.d
+endef
+PROCD_POST_INSTALL_TARGET_HOOKS += PROCD_INSTALL_SBIN
+
+$(eval $(cmake-package))

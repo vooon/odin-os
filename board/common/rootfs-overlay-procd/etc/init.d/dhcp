@@ -1,0 +1,20 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: Apache-2.0
+// rc: start=41 stop=39
+//
+// One-client DHCP server on the USB network, so that a host gets its
+// address without any setup.
+
+import { run, daemon } from 'odin.rc';
+import * as fs from 'fs';
+
+run({
+	name: 'dhcp',
+	setup: function() {
+		if (!fs.access('/tmp/udhcpd-usb0.leases'))
+			fs.writefile('/tmp/udhcpd-usb0.leases', '');
+	},
+	instances: () => ({
+		usb0: daemon([ '/usr/sbin/udhcpd', '-f', '/etc/udhcpd-usb0.conf' ]),
+	}),
+});

@@ -1,0 +1,14 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: Apache-2.0
+// rc: start=81 stop=19
+//
+// Web panel and API on port 80.
+
+import { run, daemon } from 'odin.rc';
+
+run({
+	name: 'odin-agent',
+	instances: () => ({
+		main: daemon([ '/usr/sbin/odin-agent' ]),
+	}),
+});

@@ -1,0 +1,65 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: Apache-2.0
+// rc: start=10 stop=90
+//
+// Basic system state: the data partition and its layout, the clock, the
+// random seed.
+//
+// Layout of the data partition, the only writable one:
+//   /data/etc      configuration that must survive updates
+//                  (/etc/dropbear links to /data/etc/dropbear)
+//   /data/var/lib  state the system keeps for itself (random seed, last time)
+//   /data/rec      recordings, shown to a USB host over MTP (read-write)
+//   /data/log      logs, shown over MTP (read-only)
+
+import { run } from 'odin.rc';
+import * as fs from 'fs';
+
+const STAMP = '/data/var/lib/last-time';
+const SEED = [ 'seedrng', '-d', '/data/var/lib/seedrng' ];
+
+function mkdirs(...paths) {
+	for (let path in paths) {
+		let cur = '';
+		for (let part in split(path, '/')) {
+			if (part == '')
+				continue;
+			cur += '/' + part;
+			fs.mkdir(cur, 0755);
+		}
+	}
+}
+
+// The board has no usable real-time clock. Start from the time of the
+// previous run, kept as the modification time of a file, so that the
+// clock never goes backwards between runs. odin-agent refreshes the file.
+function restore_time() {
+	let st = fs.stat(STAMP);
+	if (st && st.mtime > time())
+		system([ 'date', '-s', `@${st.mtime}` ]);
+}
+
+run({
+	name: 'boot',
+
+	setup: function() {
+		system([ 'hostname', '-F', '/etc/hostname' ]);
+		system([ 'ip', 'link', 'set', 'lo', 'up' ]);
+		system('sysctl -q -p /etc/sysctl.d/*.conf');
+
+		if (system([ 'mount', '/data' ]) != 0)
+			warn('boot: cannot mount /data\n');
+		mkdirs('/data/etc/dropbear', '/data/var/lib', '/data/rec', '/data/log');
+
+		restore_time();
+		// Without a saved seed the kernel pool takes over a minute to
+		// initialise and SSH logins wait for it.
+		system(SEED);
+	},
+
+	shutdown: function() {
+		system([ 'touch', STAMP ]);
+		system(SEED);
+		system([ 'umount', '/data' ]);
+	},
+});

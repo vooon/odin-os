@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+config BR2_PACKAGE_UCODE
+	bool "ucode"
+	depends on !BR2_STATIC_LIBS # libubox, dlopen
+	depends on BR2_TOOLCHAIN_HAS_SYNC_4 # json-c
+	select BR2_PACKAGE_JSON_C
+	select BR2_PACKAGE_LIBUBOX
+	select BR2_PACKAGE_UBUS
+	help
+	  Small scripting language with ECMAScript-like syntax from the
+	  OpenWrt project. Odin OS writes its start-up scripts in it:
+	  the ubus module talks to procd directly, so no shell helper
+	  layer is needed.
+
+	  https://github.com/jow-/ucode

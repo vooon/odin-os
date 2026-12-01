@@ -1,0 +1,19 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: Apache-2.0
+// rc: start=80 stop=20
+//
+// The updater. It installs into the slot the system is not running from.
+
+import { run, daemon } from 'odin.rc';
+import * as fs from 'fs';
+
+run({
+	name: 'swupdate',
+	instances: function() {
+		let slot = match(fs.readfile('/proc/cmdline') ?? '', /rauc\.slot=([AB])/)?.[1];
+		let command = [ '/usr/bin/swupdate', '-v' ];
+		if (slot)
+			push(command, '-e', `stable,slot-${slot == 'A' ? 'b' : 'a'}`);
+		return { main: daemon(command) };
+	},
+});
