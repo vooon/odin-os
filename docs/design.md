@@ -172,6 +172,30 @@ they are in our forks. The vendor's bare-metal GCC 10.2 stays in the build
 container for the small core's firmware, and its Linux toolchain for
 whatever vendor binary libraries may need it later.
 
+## Video path
+
+The camera, ISP, scaler and encoder are driven by Sophgo's own stack; there
+is no V4L2 driver for these chips in this kernel line.
+
+| Layer | Package | Source | Notes |
+| --- | --- | --- | --- |
+| Kernel modules | `sophgo-osdrv` | `sophgo/osdrv` | built against our kernel, installed under `/lib/modules/<version>/video/`, loaded on demand |
+| Encoder firmware | `sophgo-osdrv` (option) | one file from `sophgo/ramdisk` | closed; `/usr/share/fw_vcodec/coda980.bin` |
+| Libraries | `sophgo-mpi` | `sophgo/cvi_mpi`, `sophgo/isp`, `sophgo/SensorSupportList` | compiled from source except the ISP algorithms (image modules, exposure, white balance, focus), which exist only as vendor object files |
+
+All of it is fetched at pinned commits of the `sg200x-dev` branches and
+built with the same toolchain as the rest; the vendor's object files link
+with it unchanged. Headers and a `cvi_mpi` pkg-config file are installed
+to staging for our own programs. Nothing in the image starts the pipeline
+yet.
+
+Video buffers come from a memory region reserved in the device tree
+(`ion_reserved`), which Linux cannot use. On the Milk-V Duo it is 20 MB
+of the 64 MB while the pipeline is being brought up.
+
+A program using these libraries must stop the scaler before it tears down
+capture and the system module; the scaler's kernel thread faults otherwise.
+
 ## Implementation status
 
 | Part | State |
@@ -185,6 +209,7 @@ whatever vendor binary libraries may need it later.
 | SWUpdate fed by `odin-agent`: upload, A/B switch, reboot on request | works |
 | Refusal while armed | works against a stand-in; the real core status does not exist yet |
 | procd as init with ucode start-up scripts | works on the Milk-V Duo |
+| Video: sensor, ISP, scaler, H.264 encoder | works on the Milk-V Duo from a test program (1080p in, 720p out, 30 fps); not integrated |
 | Health check, small-core start | not started |
 
 How the boot binary is built: Buildroot's own `uboot` and `opensbi`

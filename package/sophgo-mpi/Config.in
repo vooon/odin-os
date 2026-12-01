@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+config BR2_PACKAGE_SOPHGO_MPI
+	bool "sophgo-mpi"
+	depends on BR2_PACKAGE_SOPHGO_OSDRV
+	depends on BR2_riscv
+	depends on BR2_TOOLCHAIN_USES_MUSL
+	help
+	  Sophgo's userspace libraries for the video path of the
+	  CV180x, CV181x and SG200x chips: system and buffer pools,
+	  capture, ISP, scaler, region overlay, dewarp, encoder and
+	  decoder, and the sensor libraries chosen below. They talk to
+	  the sophgo-osdrv kernel modules.
+
+	  Everything is compiled from source except the ISP algorithms
+	  (image pipeline modules, exposure, white balance, focus),
+	  which Sophgo publishes as object files only; those are linked
+	  as they come.
+
+	  Headers go to <staging>/usr/include/cvi_mpi, with a pkg-config
+	  file "cvi_mpi".
+
+	  https://github.com/sophgo/cvi_mpi
+	  https://github.com/sophgo/isp
+	  https://github.com/sophgo/SensorSupportList
+
+if BR2_PACKAGE_SOPHGO_MPI
+
+config BR2_PACKAGE_SOPHGO_MPI_SENSORS
+	string "sensor libraries"
+	default "gcore_gc2083"
+	help
+	  Space-separated directory names from SensorSupportList
+	  (sensor/<chip>/), each built as libsns_<model>.so. The
+	  Milk-V camera module is gcore_gc2083.
+
+endif
+
+comment "sophgo-mpi needs sophgo-osdrv, RISC-V and a musl toolchain"
+	depends on !BR2_PACKAGE_SOPHGO_OSDRV || !BR2_riscv || !BR2_TOOLCHAIN_USES_MUSL

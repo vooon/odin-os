@@ -1,0 +1,13 @@
+diff --git a/modules/isp/cv181x/isp/src/teaisp_pq_ctrl.c b/modules/isp/cv181x/isp/src/teaisp_pq_ctrl.c
+index 31d3790..aaded8c 100644
+--- a/modules/isp/cv181x/isp/src/teaisp_pq_ctrl.c
++++ b/modules/isp/cv181x/isp/src/teaisp_pq_ctrl.c
+@@ -697,7 +697,7 @@ static void leave_scene_snow(VI_PIPE ViPipe, struct teaisp_pq_ctrl_runtime *runt
+ 
+ 	ISP_EXPOSURE_ATTR_S exposure_attr_set;
+ 	struct snow_tuning_attr *p0 = &runtime->snow_tun_attr[0];
+-	struct snow_tuning_attr *p1 = &runtime->snow_tun_attr[0];
++	struct snow_tuning_attr *p1 = &runtime->snow_tun_attr[1];
+ 
+ 	CVI_ISP_GetExposureAttr(ViPipe, &exposure_attr_set);
+ 

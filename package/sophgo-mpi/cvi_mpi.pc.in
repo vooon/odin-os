@@ -1,0 +1,9 @@
+prefix=/usr
+includedir=${prefix}/include/cvi_mpi
+libdir=${prefix}/lib
+
+Name: cvi_mpi
+Description: Sophgo media libraries (system, capture, ISP, scaler, encoder) and sensor libraries
+Version: sg200x-dev
+Cflags: -I${includedir} -I${includedir}/linux -I${includedir}/isp -D__@CHIP@__
+Libs: -L${libdir} -lvenc -lvdec -lvi -lvpss -lisp -lisp_algo -lae -lawb -laf -lcvi_bin -lcvi_bin_isp @SENSORS@ -lvo -lrgn -lgdc -lmisc -lsys

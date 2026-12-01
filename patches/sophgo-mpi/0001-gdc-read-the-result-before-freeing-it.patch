@@ -1,0 +1,18 @@
+diff --git a/modules/gdc/src/cvi_gdc.c b/modules/gdc/src/cvi_gdc.c
+index 10217cc..cf67588 100644
+--- a/modules/gdc/src/cvi_gdc.c
++++ b/modules/gdc/src/cvi_gdc.c
+@@ -348,11 +348,11 @@ CVI_S32 CVI_GDC_GetBufWrapAttr(GDC_HANDLE hHandle, const GDC_TASK_ATTR_S *pstTas
+ 
+ 	s32Ret = gdc_get_chn_buf_wrap(d->fd, cfg);
+ 
+-	free(cfg);
+-
+ 	if (s32Ret == CVI_SUCCESS)
+ 		memcpy(pstBufWrap, &cfg->stBufWrap, sizeof(*pstBufWrap));
+ 
++	free(cfg);
++
+ 	return s32Ret;
+ }
+ 
