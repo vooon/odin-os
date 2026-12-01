@@ -17,15 +17,9 @@ PROCD_CONF_OPTS = \
 	-DSHOW_BOOT_ON_CONSOLE=1
 
 # procd starts /sbin/procd and /sbin/ubusd by their full paths.
-#
-# init is the first program the kernel runs: it mounts /proc, /sys, /dev
-# and /tmp, runs /etc/preinit and then becomes /sbin/procd. "upgraded" is
-# what procd turns into during an OpenWrt sysupgrade; updates here are A/B
-# slots written by SWUpdate, so it is not installed.
-#
-# About files/inittab: procd does not run the /etc/init.d/rcS named there,
-# and no such file exists. For "sysinit" and "shutdown" it only takes the
-# two words after it and runs /etc/rc.d/<first>* with <second> as argument.
+# "upgraded", procd's helper for OpenWrt's sysupgrade, is not installed.
+# What the other programs and files/inittab do is described in
+# docs/init.md.
 define PROCD_INSTALL_SBIN
 	for f in init procd askfirst udevtrigger; do \
 		rm -f $(TARGET_DIR)/sbin/$$f; \

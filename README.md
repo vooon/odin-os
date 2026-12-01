@@ -15,7 +15,7 @@ Status: skeleton only, nothing builds yet.
 | `board/` | Per-board files: device tree, memory map, SD card layout |
 | `package/` | Packages for the vendor components and our own tools |
 | `container/` | Build container: Buildroot host dependencies and the vendor toolchains |
-| `docs/` | Design and documentation; start with `docs/design.md` |
+| `docs/` | Design and documentation; start with `docs/design.md`. Init and services: `docs/init.md` |
 
 ## Sources
 

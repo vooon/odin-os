@@ -108,30 +108,9 @@ raw offsets or in its own partitions, not as a file on FAT.
 ## Init and services
 
 Init is OpenWrt's procd, with ubus as the message bus and logd for the
-log. Every daemon is a supervised instance: procd starts it, sends
-its output to the log (`logread`) and restarts it when it dies; `ubus call
-service list` shows the state. OpenWrt's shell layer (`rc.common`, `jshn`,
-UCI) is not used. A script in `/etc/init.d` is a ucode program that
-describes one service and hands it to the `odin.rc` module, which talks
-to procd over ubus:
-
-```
-#!/usr/bin/ucode
-// rc: start=50 stop=50
-import { run, daemon } from 'odin.rc';
-
-run({
-	name: 'dropbear',
-	instances: () => ({
-		main: daemon([ '/usr/sbin/dropbear', '-F', '-R', '-B', '-p', '192.168.42.1:22' ]),
-	}),
-});
-```
-
-Optional hooks are `setup` (before the instances), `started` (after procd
-took them), `stop` and `shutdown`. The `// rc:` line gives the place in
-the start and stop order; the links in `/etc/rc.d` are made from it at
-build time, because the root filesystem is read-only.
+log. Every daemon is a supervised instance, and a start-up script is a
+small ucode program. The boot sequence, the script interface and the list
+of services are in [init.md](init.md).
 
 ## Contract with the firmware
 
