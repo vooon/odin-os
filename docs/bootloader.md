@@ -138,6 +138,8 @@ Without networking and EFI the binary is about 410 kB. `fip.bin` is about
 
 - The small-core SBI calls, and starting the small core from U-Boot.
 - `reset` typed at the U-Boot prompt.
+- Fallback to the other slot when one does not come up. Slot choice,
+  the attempt counter and switching slots after an update work.
 - The pins of the table one by one. The USB pins are right, since the USB
   network gadget works.
 

@@ -4,7 +4,10 @@ Runtime environment for the Odin flight controller: a Buildroot external tree
 that builds the bootloader, kernel, root filesystem and update system for
 Sophgo CV1800B / SG2002 boards. The flight stack itself lives in `odin-fc`.
 
-Status: skeleton only, nothing builds yet.
+Status: runs on the Milk-V Duo (CV1800B): boots from our own boot chain,
+updates itself over USB with A/B slots, and the camera-to-encoder path
+works from test programs. The small core's firmware is not started yet.
+Details in `docs/design.md`, "Implementation status".
 
 ## Layout
 
@@ -13,15 +16,17 @@ Status: skeleton only, nothing builds yet.
 | `buildroot/` | Upstream Buildroot, submodule pinned to a release |
 | `configs/` | One defconfig per board |
 | `board/` | Per-board files: device tree, memory map, SD card layout |
+| `patches/` | Patches for components we do not fork |
 | `package/` | Packages for the vendor components and our own tools |
 | `container/` | Build container: Buildroot host dependencies and the vendor toolchains |
 | `docs/` | Design and documentation; start with `docs/design.md`. Boot chain: `docs/bootloader.md`. Init and services: `docs/init.md`. Scripting rules: `docs/scripting.md`. Video: `docs/video.md` |
 
 ## Sources
 
-The kernel, U-Boot, first-stage loader and FreeRTOS support come from forks of
-Sophgo's repositories, fetched at pinned commits:
-`vooon/odin-linux`, `vooon/odin-u-boot`, `vooon/odin-fsbl`, `vooon/odin-freertos`.
+The kernel, first-stage loader and FreeRTOS support come from forks of
+Sophgo's repositories, and U-Boot from mainline with our board patches.
+All are fetched at pinned commits: `vooon/odin-linux`, `vooon/odin-u-boot`,
+`vooon/odin-fsbl`, `vooon/odin-freertos`.
 
 To build a component from a local clone during development, set its
 `<PKG>_OVERRIDE_SRCDIR` in `local.mk` (not tracked).
@@ -60,6 +65,13 @@ build recipes and not the software they build: each package keeps its own
 licence, and a patch to a package is under that package's licence. A
 directory holding a separate program may state a different licence in its
 own files.
+
+Built images contain binary components from Sophgo that have no source
+and no stated licence: the ISP algorithm objects and the video encoder
+firmware (listed in [docs/video.md](docs/video.md), "What is closed").
+The build fetches them from Sophgo's public repositories; nothing of them
+is stored here. The terms for passing a built image on are therefore
+unknown.
 
 Please also read `ETHICAL_USE.md`: a request from the author, not a licence
 condition.

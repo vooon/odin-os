@@ -37,6 +37,7 @@ Builds run in the container, locally and in CI, so both use the same tools.
 ```sh
 ./build.sh                          # default board, full build
 ./build.sh <board> [make targets]   # e.g. ./build.sh milkv_duo linux-rebuild
+./build.sh list                     # board configurations
 ./build.sh shell                    # shell in the container
 ./build.sh container                # build the container image locally
 ```

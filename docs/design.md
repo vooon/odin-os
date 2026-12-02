@@ -1,8 +1,10 @@
 # odin-os design
 
-Status: mostly design. What exists is stated under "Implementation
-status" at the end; everything else is not built or tested, and items
-marked **Open** are unverified assumptions.
+Status: the boot chain, card layout, updates, init and the video path are
+built and run on the Milk-V Duo; the small core's firmware and everything
+that depends on it are design only. "Implementation status" at the end
+says which is which, and items marked **Open** are unverified
+assumptions.
 
 `odin-os` is the runtime environment of the Odin flight controller: boot
 chain, kernel, root filesystem, update system and USB access. The flight
@@ -44,13 +46,17 @@ pieces are described in [bootloader.md](bootloader.md).
 
 GPT with a hybrid MBR entry for the boot partition, in this order:
 
-| Partition | Contents |
-| --- | --- |
-| boot (FAT, also listed in the MBR) | `fip.bin` |
-| kernel A / B | kernel FIT image |
-| firmware A / B | small-core firmware image |
-| rootfs A / B | read-only root filesystem (EROFS, LZ4) |
-| data | configuration, logs, recordings; 64 MB in the image, grown to the card's size at first boot |
+| Number | Partition | Size | Contents |
+| --- | --- | --- | --- |
+| 1 | boot (FAT, also listed in the MBR) | 16 MB | `fip.bin` |
+| 2 | env | 1 MB | U-Boot environment, two copies |
+| 3, 4 | kernel A / B | 8 MB each | kernel FIT image |
+| 5, 6 | firmware A / B | 4 MB each | small-core firmware image (empty at present) |
+| 7, 8 | rootfs A / B | 128 MB each | read-only root filesystem (EROFS, LZ4) |
+| 9 | data | rest of the card | configuration, logs, recordings; 64 MB in the image, grown at first boot |
+
+The layout is `board/common/genimage.cfg`; the boot script and the update
+description use the same partition numbers.
 
 The root filesystem is EROFS compressed with LZ4HC: LZ4 is the one
 algorithm EROFS has in the 5.10 kernel, and unpacking it costs almost
@@ -66,36 +72,49 @@ Only `data` is writable. Its layout:
 | `/data/var/lib` | state the system keeps for itself: random seed, time of the last run |
 | `/data/rec` | recordings; visible to a USB host over MTP, read-write |
 | `/data/log` | logs; visible over MTP, read-only |
+| `/data/opt` | additions made on a running board; `/data/opt/share/ucode` is searched for script modules ([scripting.md](scripting.md)) |
+| `/data/isp-tool` | work directory of the camera tuning daemon ([video.md](video.md)) |
 
-`S00data` creates the directories at boot and moves files from the older
-top-level places. The U-Boot environment is stored redundantly at
-raw offsets or in its own partitions, not as a file on FAT.
+The `boot` start-up script creates the first four at boot. The U-Boot
+environment is stored twice in its own partition, not as a file on FAT.
 
 ## Updates
 
 - The updater is separate from the flight controller software. A broken
   controller release must not be able to break updating or rollback.
-- The updater is SWUpdate. It needs no signature, has a small web server
-  with an upload page, and writes an upload straight into the inactive
-  slot. Kernel, firmware and rootfs form one slot group. The U-Boot
-  variables it sets are the ones the boot script reads (`BOOT_ORDER`,
-  `BOOT_A_LEFT`, `BOOT_B_LEFT`).
+- The updater is SWUpdate. It needs no signature and writes an upload
+  straight into the inactive slot. Kernel, firmware and rootfs form one
+  slot group. The U-Boot variables it sets are the ones the boot script
+  reads (`BOOT_ORDER`, `BOOT_A_LEFT`, `BOOT_B_LEFT`).
+- The web page and its API are our own agent, `odin-agent`. It streams an
+  upload into SWUpdate, which runs without a web server of its own.
 - Primary path: connect USB and open the board's web page. The USB port
   is a network device (NCM) plus MTP for recordings and logs; the board
   hands the host an address with a one-client DHCP server. SSH on that
   network is the console. The board needs no internet connection.
-- The same web page is reachable over Wi-Fi when the board is on a
-  network. An agent of our own may later replace or sit beside
-  SWUpdate's page (captive portal, status, logs).
+- The same web page is meant to be reachable over Wi-Fi when the board is
+  on a network (no Wi-Fi yet).
+- A board's name is the first `compatible` string of its device tree
+  (`milkv,duo`). An update file lists the boards it is for, and the
+  updater refuses a file that does not list the board it runs on. The
+  list is made at build time from every device tree in the kernel image,
+  so one image can serve several revisions of a board, each with its own
+  device tree and name. Tested on the Milk-V Duo: a file for other boards
+  is refused before anything is written; a file listing two boards, this
+  one among them, installs.
+- The device tree comes from the installed image, so today the check
+  protects a correctly set-up board against a wrong download and does not
+  detect a wrong first card. It becomes a hardware check once U-Boot
+  chooses the device tree from something on the board (see the open
+  question under "Contract with the firmware").
 - Update bundles are published as static files.
 - A new slot is marked good only after a health check that includes the
   small core. Otherwise the U-Boot try counter falls back to the previous
   slot. Installing is refused while the aircraft is armed.
-- No update in the air: our own agent serves the web page and refuses an
-  upload, and a reboot, while the small core reports "armed". SWUpdate
-  then runs without its own web server and takes the upload from the
-  agent. A command reports the small-core status for scripts and people.
-  Access over SSH is not gated: it is a bench tool.
+- No update in the air: the agent refuses an upload, and a reboot, while
+  the small core reports "armed". A command reports the small-core status
+  for scripts and people. Access over SSH is not gated: it is a bench
+  tool.
 - A "hold" flag disables automatic rollback for debugging a bad slot.
 - Time: the system clock is UTC. There is no battery-backed clock, so
   the time of the previous run is restored at boot from the data
@@ -141,8 +160,8 @@ The firmware binary also carries a small build-identity block, so that
 the running core can report which build it is without reading the FIT.
 
 The hash guards against corruption only; updates are not signed at
-present. The board codename is the same string the update description
-uses for hardware compatibility.
+present. The board codename is the device tree's first `compatible`
+string, the one the update description lists.
 
 **Commands provided by the flight stack**, called by the updater:
 
@@ -154,9 +173,9 @@ Loading an image into the small core's memory and resetting that core is
 a platform mechanism and lives here, in `odin-os`; it asks the flight
 stack for permission first. A reload without reboot is for development.
 
-**Open:** where a board reads its own codename from (device tree on
-development boards; straps or a value written at assembly on a custom
-board); whether a running small core can be reset and restarted while
+**Open:** how U-Boot tells board revisions apart on a custom board, to
+pick the matching device tree from the kernel image (straps, or a value
+written at assembly); development boards have one device tree per image; whether a running small core can be reset and restarted while
 Linux keeps running.
 
 ## Sources
@@ -169,7 +188,9 @@ Linux keeps running.
 | FreeRTOS support | `vooon/odin-freertos` (fork of `sophgo/freertos`) | `odin-dev` |
 | Buildroot | upstream release, submodule | |
 
-In each fork `sg200x-dev` mirrors Sophgo's releases unchanged. Other
+In the forks of Sophgo's repositories `sg200x-dev` mirrors Sophgo's
+releases unchanged; the U-Boot branch is based on a mainline release tag.
+Other
 vendor components are fetched from Sophgo's repositories at pinned commits
 without a fork. Sophgo's repositories contain no Milk-V Duo board files;
 device trees and memory maps for those boards live in `board/` here.
@@ -202,30 +223,18 @@ closed parts, memory and usage are described in [video.md](video.md).
 | Part | State |
 | --- | --- |
 | Build container, CI | working |
-| `fip.bin` (loader, OpenSBI, U-Boot, no small-core image) | boots on the Milk-V Duo: brings a stock vendor kernel from the SD card up to SSH |
-| Root filesystem on the board | boots to a login prompt on the Milk-V Duo from a hand-made hybrid GPT test card, still with a stock vendor kernel |
-| Kernel from `odin-linux`, SD image generation | works on the Milk-V Duo |
-| A/B slots in U-Boot (attempt counters, fallback) | works |
+| `fip.bin` (loader, upstream OpenSBI, mainline U-Boot, no small-core image) | works on the Milk-V Duo |
+| Kernel from `odin-linux`, root filesystem, SD image generation | works on the Milk-V Duo |
+| A/B slots in U-Boot: slot choice, attempt counters | works; fallback from a slot that does not come up was tested with the earlier vendor U-Boot, not again since the move to mainline |
 | USB gadget: network + MTP, SSH | network and SSH work; MTP enumerates, not load-tested |
-| SWUpdate fed by `odin-agent`: upload, A/B switch, reboot on request | works |
+| SWUpdate fed by `odin-agent`: upload, A/B switch, reboot on request, refusal of another board's file | works |
 | Refusal while armed | works against a stand-in; the real core status does not exist yet |
 | procd as init with ucode start-up scripts | works on the Milk-V Duo |
 | Video: sensor, ISP, scaler, H.264 encoder | works on the Milk-V Duo from a test program (1080p in, 720p out, 30 fps); not integrated |
 | Health check, small-core start | not started |
 
-How the boot binary is built: Buildroot's own `uboot` and `opensbi`
-packages build our U-Boot branch and upstream OpenSBI 1.9 with one patch
-(Sophgo's SBI calls that reset the small core, which the vendor kernel
-uses); `package/odin-fsbl` builds the loader and packs `fip.bin`. U-Boot
-is mainline 2026.10 with three patches of ours: the image header the
-loader requires, the board's pin functions (the vendor kernel has no
-pinctrl driver) and a fix for SD writes. It is configured from mainline's
-`milkv_duo_defconfig` plus `board/milkv_duo/u-boot/odin.config`, and the
-A/B boot script is the default environment in
-`board/milkv_duo/u-boot/odin.env`. OpenSBI gets U-Boot's device tree,
-which is the upstream one. Boots on the Milk-V Duo. Sophgo's system
-suspend is not carried over, and the small-core calls have not been
-exercised. The vendor kernel has no board support of its own, so
-`board/board.mk` copies the board's device tree and memory map header
-into its source tree first.
+How the boot binary is built and what our patches are is in
+[bootloader.md](bootloader.md). The vendor kernel has no board support of
+its own, so `board/board.mk` copies the board's device tree and memory map
+header into its source tree first.
 `patches/` holds patches for components we do not fork.
