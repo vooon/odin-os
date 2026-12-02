@@ -25,6 +25,8 @@ host mode for a USB Wi-Fi module.
 ## Boot chain
 
 Boot ROM → first-stage loader (DDR setup) → OpenSBI → U-Boot → Linux.
+The stages, their sources and what we found while replacing the vendor
+pieces are described in [bootloader.md](bootloader.md).
 
 - The first-stage loader, OpenSBI and U-Boot are packed into one initial
   binary, `fip.bin`. It is not redundant and is expected to change rarely.
@@ -155,7 +157,7 @@ Linux keeps running.
 | Component | Repository | Branch |
 | --- | --- | --- |
 | Kernel | `vooon/odin-linux` (fork of `sophgo/linux_5.10`) | `odin-5.10` |
-| U-Boot | `vooon/odin-u-boot` (fork of `sophgo/u-boot-2021.10`) | `odin-2021.10` |
+| U-Boot | `vooon/odin-u-boot`: mainline U-Boot plus our board support | `odin-2026.10` (`odin-2021.10` is the retired vendor line) |
 | First-stage loader | `vooon/odin-fsbl` (fork of `sophgo/fsbl`) | `odin-dev` |
 | FreeRTOS support | `vooon/odin-freertos` (fork of `sophgo/freertos`) | `odin-dev` |
 | Buildroot | upstream release, submodule | |
@@ -205,15 +207,18 @@ closed parts, memory and usage are described in [video.md](video.md).
 | Health check, small-core start | not started |
 
 How the boot binary is built: Buildroot's own `uboot` and `opensbi`
-packages build our U-Boot fork and upstream OpenSBI 1.9 with one patch
+packages build our U-Boot branch and upstream OpenSBI 1.9 with one patch
 (Sophgo's SBI calls that reset the small core, which the vendor kernel
-uses); `package/odin-fsbl` builds the loader and packs `fip.bin`. OpenSBI
-gets U-Boot's device tree, and upstream OpenSBI selects its T-Head support
-by upstream names the vendor kernel does not know, so
-`board/common/cv180x/dts/cvitek-u-boot.dtsi` renames the chip, the
-interrupt controller and the timer in U-Boot's build of the tree only.
-Boots on the Milk-V Duo. Sophgo's system suspend is not carried over, and
-the small-core calls have not been exercised. The vendor sources have no board
-support of their own, so `board/board.mk` copies the board's device tree,
-memory map header and U-Boot board files into the source trees first.
+uses); `package/odin-fsbl` builds the loader and packs `fip.bin`. U-Boot
+is mainline 2026.10 with three patches of ours: the image header the
+loader requires, the board's pin functions (the vendor kernel has no
+pinctrl driver) and a fix for SD writes. It is configured from mainline's
+`milkv_duo_defconfig` plus `board/milkv_duo/u-boot/odin.config`, and the
+A/B boot script is the default environment in
+`board/milkv_duo/u-boot/odin.env`. OpenSBI gets U-Boot's device tree,
+which is the upstream one. Boots on the Milk-V Duo. Sophgo's system
+suspend is not carried over, and the small-core calls have not been
+exercised. The vendor kernel has no board support of its own, so
+`board/board.mk` copies the board's device tree and memory map header
+into its source tree first.
 `patches/` holds patches for components we do not fork.
