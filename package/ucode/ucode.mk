@@ -33,4 +33,11 @@ UCODE_CONF_OPTS = \
 	-DZLIB_SUPPORT=OFF \
 	-DDIGEST_SUPPORT=OFF
 
+# Module search path. System directories first, so that nothing on the
+# data partition can replace a module the start-up scripts use; then
+# /data/opt for modules added on a running board; then the current
+# directory, as upstream.
+UCODE_CONF_OPTS += \
+	-DLIB_SEARCH_PATH="/usr/lib/ucode/*.so:/usr/share/ucode/*.uc:/data/opt/share/ucode/*.uc:./*.so:./*.uc"
+
 $(eval $(cmake-package))
