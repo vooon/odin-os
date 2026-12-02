@@ -39,6 +39,8 @@
 
 / {
 	model = "Milk-V Duo";
+	/* The first name identifies the board: an update file must list it. */
+	compatible = "milkv,duo", "cvitek,cv180x";
 };
 
 

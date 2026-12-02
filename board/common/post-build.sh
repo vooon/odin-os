@@ -8,7 +8,7 @@ grep -q '[[:space:]]/data[[:space:]]' "$TARGET_DIR/etc/fstab" ||
 	echo '/dev/mmcblk0p9	/data		ext4	defaults,noatime	0	2' >> "$TARGET_DIR/etc/fstab"
 
 # SSH host keys must survive reboots, and the root filesystem is read-only.
-# S00data creates the directory the link points to.
+# The "boot" start-up script creates the directory the link points to.
 ln -sfn /data/etc/dropbear "$TARGET_DIR/etc/dropbear"
 
 # The toolchain comes with Fortran; nothing here is written in it.

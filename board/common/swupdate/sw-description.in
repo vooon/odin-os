@@ -5,6 +5,9 @@ software =
 {
 	version = "@VERSION@";
 	description = "Odin OS for @BOARD@";
+	/* Boards this file is for: the first "compatible" string of each
+	 * device tree in kernel.itb. */
+	hardware-compatibility: [ @COMPATIBLE@ ];
 
 	stable = {
 		slot-a: {

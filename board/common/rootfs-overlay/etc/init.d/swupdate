@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // rc: start=80 stop=20
 //
-// The updater. It installs into the slot the system is not running from.
+// The updater. It installs into the slot the system is not running from,
+// and only an update file that lists this board: the first "compatible"
+// string of the device tree. Without one it refuses every file.
 
 import { run, daemon } from 'odin.rc';
 import * as fs from 'fs';
@@ -14,6 +16,9 @@ run({
 		let command = [ '/usr/bin/swupdate', '-v' ];
 		if (slot)
 			push(command, '-e', `stable,slot-${slot == 'A' ? 'b' : 'a'}`);
+		let board = split(fs.readfile('/proc/device-tree/compatible') ?? '', '\0')[0];
+		if (board)
+			push(command, '-H', `odin:${board}`);
 		return { main: daemon(command) };
 	},
 });

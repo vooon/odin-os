@@ -9,5 +9,6 @@ define ODIN_LINUX_COPY_BOARD_FILES
 	cp $(ODIN_CHIP_DIR)/dts/*.dtsi $(ODIN_BOARD_DIR)/dts/*.dts* $(@D)/arch/riscv/boot/dts/cvitek/
 	cp $(ODIN_BOARD_DIR)/cvi_board_memmap.h $(@D)/scripts/dtc/include-prefixes/
 endef
-LINUX_POST_PATCH_HOOKS += ODIN_LINUX_COPY_BOARD_FILES
-LINUX_POST_RSYNC_HOOKS += ODIN_LINUX_COPY_BOARD_FILES
+# Before every build, so that an edited device tree is picked up by
+# "linux-rebuild".
+LINUX_PRE_BUILD_HOOKS += ODIN_LINUX_COPY_BOARD_FILES

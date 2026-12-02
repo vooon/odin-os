@@ -19,8 +19,18 @@ cp "$BOARD_DIR/kernel.its" kernel.its
 "$HOST_DIR/bin/mkenvimage" -r -s 0x20000 -o uboot-env.bin "$TARGET_DIR/etc/u-boot-initial-env"
 
 # Update file for SWUpdate: a cpio archive with the description first.
+# It lists the boards it is for: the first "compatible" string of every
+# device tree in the kernel image (one per board revision the image
+# supports). The updater on the board compares the list with its own name.
+compatible=
+for dtb in $(sed -n 's|.*/incbin/("\./\(.*\.dtb\)").*|\1|p' kernel.its); do
+	name=$("$HOST_DIR/bin/fdtget" -t s "$dtb" / compatible | cut -d' ' -f1)
+	[ -n "$name" ] || { echo "no compatible string in $dtb" >&2; exit 1; }
+	compatible="$compatible${compatible:+, }\"$name\""
+done
+[ -n "$compatible" ] || { echo "no device tree in kernel.its" >&2; exit 1; }
 version=$(git -C "$BR2_EXTERNAL_ODIN_PATH" describe --always --dirty 2>/dev/null || echo unknown)
-sed -e "s/@VERSION@/$version/" -e "s/@BOARD@/$2/" "$COMMON_DIR/swupdate/sw-description.in" > sw-description
+sed -e "s/@VERSION@/$version/" -e "s/@BOARD@/$2/" -e "s/@COMPATIBLE@/$compatible/" "$COMMON_DIR/swupdate/sw-description.in" > sw-description
 printf '%s\n' sw-description kernel.itb rootfs.erofs | cpio -o -H crc --quiet > "odin-os-$2.swu"
 
 "$BR2_EXTERNAL_ODIN_PATH/buildroot/support/scripts/genimage.sh" -c "$COMMON_DIR/genimage.cfg"
