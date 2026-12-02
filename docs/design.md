@@ -119,21 +119,28 @@ of services are in [init.md](init.md).
 The OS handles the firmware image without knowing anything about the
 flight stack's internal messaging.
 
-**Image header**, at a fixed offset inside the firmware image, so that the
-running firmware reports the same structure the updater reads from a slot:
+**Image format: a FIT image**, the same container the kernel uses (agreed,
+not implemented: firmware loading has not been started). U-Boot already
+verifies FIT hashes and takes the load address from the image, so the boot
+loader needs no parser of our own, and the updater reads the same
+properties on Linux before installing.
 
-| Field | Purpose |
+| Property | Purpose |
 | --- | --- |
-| magic | identifies the header and its structure version |
-| header size | lets an older reader skip fields it does not know |
 | version, commit, branch, build date | build identity |
 | modified-tree flag | marks a development build |
 | board codename and revision | refuse an image built for another board |
-| load address | the small-core memory region differs per board |
-| image size | |
-| SHA-256 of the image after the header | detects corruption |
+| load address and entry point | the small-core memory region differs per board |
+| SHA-256 hash of each image | detects corruption |
 
-The checksum guards against corruption only; updates are not signed at
+One FIT can hold several images. The small-core program is the only one
+at present; a program for another processor of the chip (the SG2002's
+8051) would be one more image in the same file.
+
+The firmware binary also carries a small build-identity block, so that
+the running core can report which build it is without reading the FIT.
+
+The hash guards against corruption only; updates are not signed at
 present. The board codename is the same string the update description
 uses for hardware compatibility.
 
