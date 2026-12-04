@@ -231,6 +231,8 @@ closed parts, memory and usage are described in [video.md](video.md).
 | Refusal while armed | works against a stand-in; the real core status does not exist yet |
 | procd as init with ucode start-up scripts | works on the Milk-V Duo |
 | Video: sensor, ISP, scaler, H.264 encoder | works on the Milk-V Duo from a test program (1080p in, 720p out, 30 fps); not integrated |
+| Milk-V Duo 256M (SG2002), RISC-V mode | boots to SSH and the agent with the same image layout; pin functions for the header and camera, video and updates not tried yet |
+| SG2002 with the Cortex-A53 as the main core | chosen as the target, not started |
 | Health check, small-core start | not started |
 
 How the boot binary is built and what our patches are is in

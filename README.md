@@ -4,7 +4,8 @@ Runtime environment for the Odin flight controller: a Buildroot external tree
 that builds the bootloader, kernel, root filesystem and update system for
 Sophgo CV1800B / SG2002 boards. The flight stack itself lives in `odin-fc`.
 
-Status: runs on the Milk-V Duo (CV1800B): boots from our own boot chain,
+Status: runs on the Milk-V Duo (CV1800B) and boots on the Duo 256M
+(SG2002, RISC-V mode). On the Duo it boots from our own boot chain,
 updates itself over USB with A/B slots, and the camera-to-encoder path
 works from test programs. The small core's firmware is not started yet.
 Details in `docs/design.md`, "Implementation status".
