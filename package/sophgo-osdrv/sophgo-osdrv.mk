@@ -5,9 +5,18 @@
 #
 ################################################################################
 
+ifeq ($(BR2_PACKAGE_SOPHGO_OSDRV_MAINLINE),y)
+# Our fork, branch odin-7.3: the same drop ported to mainline Linux 7.3,
+# with the vendor ION allocator carried along as the module cvi_ion.
+SOPHGO_OSDRV_VERSION = d1da15b64b18eeba4f776de044b13f6ca75df362
+SOPHGO_OSDRV_SITE = $(call github,vooon,odin-osdrv,$(SOPHGO_OSDRV_VERSION))
+SOPHGO_OSDRV_ION = ion
+else
 # Branch sg200x-dev, "weekly rls 2026.10.28", the same drop as the kernel.
+# Patches for it are in patches/sophgo-osdrv/<this version>/.
 SOPHGO_OSDRV_VERSION = e3622ff59a71faf2c43c390921fb5544303111d1
 SOPHGO_OSDRV_SITE = $(call github,sophgo,osdrv,$(SOPHGO_OSDRV_VERSION))
+endif
 SOPHGO_OSDRV_LICENSE = GPL-2.0 (as declared by the modules)
 SOPHGO_OSDRV_DEPENDENCIES = linux
 
@@ -39,7 +48,7 @@ endif
 
 # In dependency order: each module takes the exported symbols of the ones
 # before it from their Module.symvers. This is also the order to load them.
-SOPHGO_OSDRV_MODULES = sys base cif snsr_i2c vi vpss dwa rgn tpu vcodec jpeg cvi_vc_drv
+SOPHGO_OSDRV_MODULES = $(SOPHGO_OSDRV_ION) sys base cif snsr_i2c vi vpss dwa rgn tpu vcodec jpeg cvi_vc_drv
 
 # The Makefiles find their neighbours through $(PWD), so it is passed.
 SOPHGO_OSDRV_MAKE_OPTS = \

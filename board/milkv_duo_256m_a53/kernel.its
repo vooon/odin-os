@@ -23,7 +23,7 @@
 
 		fdt-sg2002_milkv_duo256m_a53_sd {
 			description = "device tree";
-			data = /incbin/("./sg2002_milkv_duo256m_a53_sd.dtb");
+			data = /incbin/("./sg2002-milkv-duo256m.dtb");
 			type = "flat_dt";
 			arch = "arm64";
 			compression = "none";

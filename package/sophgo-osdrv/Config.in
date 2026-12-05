@@ -19,6 +19,18 @@ config BR2_PACKAGE_SOPHGO_OSDRV_CHIP
 	help
 	  cv180x (CV1800B) or cv181x (CV181x, SG2000, SG2002).
 
+config BR2_PACKAGE_SOPHGO_OSDRV_MAINLINE
+	bool "port for mainline Linux 7.3"
+	help
+	  Build the modules from our fork, vooon/odin-osdrv, branch
+	  odin-7.3: Sophgo's sources ported from the vendor 5.10 kernel
+	  to mainline 7.3, plus the vendor ION allocator as the module
+	  cvi_ion. That branch does not build on 5.10. Without this
+	  option the modules come from Sophgo's repository, for the
+	  vendor kernel.
+
+	  https://github.com/vooon/odin-osdrv
+
 config BR2_PACKAGE_SOPHGO_OSDRV_VCODEC_FIRMWARE
 	bool "encoder firmware (closed)"
 	default y
