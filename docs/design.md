@@ -198,8 +198,9 @@ device trees and memory maps for those boards live in `board/` here.
 Linux, the bootloaders and userspace are built with a mainline toolchain
 (Bootlin's GCC 16 with musl), userspace for the T-Head instruction
 extensions of the C906. Boards that run Linux on the SG2002's Cortex-A53
-use Bootlin's GCC 16 for ARM64 with glibc, because Sophgo's closed ISP
-objects for ARM64 exist only for glibc. The vendor sources needed small changes for it;
+use the same toolchain for ARM64, also with musl. Sophgo's closed ISP
+objects for ARM64 were compiled against glibc but link and run in the
+musl system (see `docs/video.md`). The vendor sources needed small changes for it;
 they are in our forks. The vendor's bare-metal GCC 10.2 stays in the build
 container for the small core's firmware, and its Linux toolchain for
 whatever vendor binary libraries may need it later.
@@ -234,7 +235,7 @@ closed parts, memory and usage are described in [video.md](video.md).
 | procd as init with ucode start-up scripts | works on the Milk-V Duo |
 | Video: sensor, ISP, scaler, H.264 encoder | works on the Milk-V Duo from a test program (1080p in, 720p out, 30 fps); not integrated |
 | Milk-V Duo 256M (SG2002), RISC-V mode | boots to SSH and the agent with the same image layout; pin functions set by U-Boot; camera to H.265 over RTSP works through the tuning daemon (1080p30, GC2083); updates and the header's interfaces not tried yet |
-| Milk-V Duo 256M (SG2002), Cortex-A53 mode | chosen as the target. Board `milkv_duo_256m_a53` boots to SSH, the agent and SWUpdate: loader built for ARM, Sophgo's binary ARM Trusted Firmware, our ARM port of mainline U-Boot, arm64 kernel, glibc. Camera to H.265 over RTSP works (1080p30, GC2083; run from the data partition, not yet from the image). The small-core mailbox is not in its kernel configuration yet; updates not tried. Its update files carry the board name `milkv,duo256m-a53`, so the two modes do not accept each other's updates |
+| Milk-V Duo 256M (SG2002), Cortex-A53 mode | chosen as the target. Board `milkv_duo_256m_a53` boots to SSH, the agent and SWUpdate: loader built for ARM, Sophgo's binary ARM Trusted Firmware, our ARM port of mainline U-Boot, arm64 kernel, musl. Camera to H.265 over RTSP works (1080p30, GC2083). The small-core mailbox is not in its kernel configuration yet; updates not tried. Its update files carry the board name `milkv,duo256m-a53`, so the two modes do not accept each other's updates |
 | Health check, small-core start | not started |
 
 How the boot binary is built and what our patches are is in
