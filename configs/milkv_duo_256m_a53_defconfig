@@ -39,7 +39,7 @@ BR2_ROOTFS_POST_SCRIPT_ARGS="milkv_duo_256m_a53"
 # Kernel: mainline 7.3 with our device tree (branch odin-7.3 of the fork)
 BR2_LINUX_KERNEL=y
 BR2_LINUX_KERNEL_CUSTOM_TARBALL=y
-BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="https://github.com/vooon/odin-linux/archive/4e2bf6d21211b2a59a344c9824c208276d75dd9a/odin-linux-4e2bf6d21211b2a59a344c9824c208276d75dd9a.tar.gz"
+BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="https://github.com/vooon/odin-linux/archive/541c45273eb8fb51b8fd141b9ab91063862f3b25/odin-linux-541c45273eb8fb51b8fd141b9ab91063862f3b25.tar.gz"
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
 BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="$(BR2_EXTERNAL_ODIN_PATH)/board/milkv_duo_256m_a53/linux/defconfig"
 BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_ODIN_PATH)/board/common/linux/odin.config"
