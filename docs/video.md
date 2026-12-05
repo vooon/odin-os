@@ -52,9 +52,10 @@ libraries.
 The Cortex-A53 board runs mainline Linux 7.3, which has none of what the
 modules took from the vendor kernel. With
 `BR2_PACKAGE_SOPHGO_OSDRV_MAINLINE` they are built from our fork,
-`vooon/odin-osdrv`, branch `odin-7.3`. Tested on the Duo 256M with the
-camera-to-RTSP path, the kernel and modules built by hand and started
-once; the libraries and the closed objects are the same as on 5.10.
+`vooon/odin-osdrv`, branch `odin-7.3`. Built and tested on the Duo 256M:
+the image installed as an update, `isp-tool` started, 1080p H.265 at
+30 fps over RTSP. The libraries and the closed objects are the same as on
+5.10. Not tried on this kernel: NPU, JPEG, H.264.
 
 - Mainline has no ION allocator (removed in 5.11). The fork carries the
   vendor's as one more module, `cvi_ion`, loaded first through the
