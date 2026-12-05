@@ -15,7 +15,7 @@ flowchart TD
     fsbl["First-stage loader<br/>odin-fsbl: DDR set-up"]
     sbi["OpenSBI 1.9<br/>machine mode, 0x80000000"]
     uboot["U-Boot 2026.10<br/>supervisor mode, 0x80200000"]
-    linux["Linux 5.10<br/>FIT image from the slot partition"]
+    linux["Linux<br/>FIT image from the slot partition"]
 
     rom -->|"reads fip.bin from the FAT partition (MBR entry)"| fsbl
     fsbl -->|"loads both from fip.bin"| sbi
@@ -29,7 +29,7 @@ flowchart TD
 | First-stage loader | `vooon/odin-fsbl`, fork of `sophgo/fsbl`. Open, including the DDR set-up | `package/odin-fsbl` | first part of `fip.bin` |
 | OpenSBI | upstream release 1.9 plus one patch in `patches/opensbi` | Buildroot's `opensbi` | "monitor" slot of `fip.bin` |
 | U-Boot | `vooon/odin-u-boot`, branch `odin-2026.10`: mainline 2026.10 plus three patches | Buildroot's `uboot` | "second loader" slot of `fip.bin` |
-| Kernel | `vooon/odin-linux`, fork of Sophgo's 5.10 | Buildroot's `linux` | `kernel.itb` in partitions 3 and 4 |
+| Kernel | `vooon/odin-linux`: Sophgo's 5.10 on the RISC-V boards, mainline 7.3 on the Cortex-A53 board | Buildroot's `linux` | `kernel.itb` in partitions 3 and 4 |
 
 The names Sophgo's loader uses come from ARM Trusted Firmware: the boot
 ROM is BL1, the loader is BL2, the monitor slot is BL31, and U-Boot is

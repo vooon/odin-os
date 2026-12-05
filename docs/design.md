@@ -182,7 +182,8 @@ Linux keeps running.
 
 | Component | Repository | Branch |
 | --- | --- | --- |
-| Kernel | `vooon/odin-linux` (fork of `sophgo/linux_5.10`) | `odin-5.10` |
+| Kernel | `vooon/odin-linux` (fork of `sophgo/linux_5.10`) | `odin-5.10` for the RISC-V boards; `odin-7.3`, mainline 7.3 plus our device trees, for the Cortex-A53 board |
+| Video modules | `vooon/odin-osdrv` (fork of `sophgo/osdrv`) | `odin-7.3`, the port to mainline, for the Cortex-A53 board; the RISC-V boards build Sophgo's repository directly |
 | U-Boot | `vooon/odin-u-boot`: mainline U-Boot plus our board support | `odin-2026.10` (`odin-2021.10` is the retired vendor line) |
 | First-stage loader | `vooon/odin-fsbl` (fork of `sophgo/fsbl`) | `odin-dev` |
 | FreeRTOS support | `vooon/odin-freertos` (fork of `sophgo/freertos`) | `odin-dev` |
@@ -235,7 +236,7 @@ closed parts, memory and usage are described in [video.md](video.md).
 | procd as init with ucode start-up scripts | works on the Milk-V Duo |
 | Video: sensor, ISP, scaler, H.264 encoder | works on the Milk-V Duo from a test program (1080p in, 720p out, 30 fps); not integrated |
 | Milk-V Duo 256M (SG2002), RISC-V mode | boots to SSH and the agent with the same image layout; pin functions set by U-Boot; camera to H.265 over RTSP works through the tuning daemon (1080p30, GC2083); updates and the header's interfaces not tried yet |
-| Milk-V Duo 256M (SG2002), Cortex-A53 mode | chosen as the target. Board `milkv_duo_256m_a53` boots to SSH, the agent and SWUpdate: loader built for ARM, Sophgo's binary ARM Trusted Firmware, our ARM port of mainline U-Boot, arm64 kernel, musl. Camera to H.265 over RTSP works (1080p30, GC2083). An update through the agent works (slot A to B). The small-core mailbox is not in its kernel configuration yet. Known fault: U-Boot passes the full 256 MB to Linux, including the 2 MB set aside for the small core's firmware; to fix before that core is started. Its update files carry the board name `milkv,duo256m-a53`, so the two modes do not accept each other's updates |
+| Milk-V Duo 256M (SG2002), Cortex-A53 mode | chosen as the target. Board `milkv_duo_256m_a53` boots to SSH, the agent and SWUpdate: loader built for ARM, Sophgo's binary ARM Trusted Firmware, our ARM port of mainline U-Boot, mainline Linux 7.3 with the device tree in the kernel fork, musl. Camera to H.265 over RTSP works (1080p30, GC2083) with the vendor video modules ported to 7.3; NPU, JPEG and H.264 are not tried on this kernel. An update through the agent works (slot A to B). The small-core mailbox is not in its kernel configuration yet. Known fault: U-Boot passes the full 256 MB to Linux, including the 2 MB set aside for the small core's firmware; to fix before that core is started. Its update files carry the board name `milkv,duo256m-a53`, so the two modes do not accept each other's updates |
 | Health check, small-core start | not started |
 
 How the boot binary is built and what our patches are is in

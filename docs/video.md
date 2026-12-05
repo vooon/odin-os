@@ -23,7 +23,7 @@ flowchart LR
 
 | Layer | Package | Source | Installed to |
 | --- | --- | --- | --- |
-| Kernel modules | `sophgo-osdrv` | `sophgo/osdrv` | `/lib/modules/<version>/video/` |
+| Kernel modules | `sophgo-osdrv` | `sophgo/osdrv`; with `BR2_PACKAGE_SOPHGO_OSDRV_MAINLINE` our fork `vooon/odin-osdrv` | `/lib/modules/<version>/video/` |
 | Encoder firmware | `sophgo-osdrv`, option `BR2_PACKAGE_SOPHGO_OSDRV_VCODEC_FIRMWARE` | two files from `sophgo/ramdisk` | `/usr/share/fw_vcodec/coda980.bin` (H.264), `monet.bin` (H.265) |
 | Libraries | `sophgo-mpi` | `sophgo/cvi_mpi`, `sophgo/isp`, `sophgo/SensorSupportList` | `/usr/lib` |
 | Sensor tuning file | `sophgo-mpi`, option `BR2_PACKAGE_SOPHGO_MPI_TUNING` | one file from `milkv-duo/duo-buildroot-sdk` | `/usr/share/sophgo-mpi/` |
@@ -43,8 +43,30 @@ Options:
   `SensorSupportList` to build, each as `libsns_<model>.so`. Default
   `gcore_gc2083`, the Milk-V camera module.
 
-Patches in `patches/sophgo-osdrv/` and `patches/sophgo-mpi/` fix what the
-current compiler rejects, including two real bugs in the libraries.
+Patches in `patches/sophgo-osdrv/<version>/` and `patches/sophgo-mpi/` fix
+what the current compiler rejects, including two real bugs in the
+libraries.
+
+## On mainline Linux
+
+The Cortex-A53 board runs mainline Linux 7.3, which has none of what the
+modules took from the vendor kernel. With
+`BR2_PACKAGE_SOPHGO_OSDRV_MAINLINE` they are built from our fork,
+`vooon/odin-osdrv`, branch `odin-7.3`. Tested on the Duo 256M with the
+camera-to-RTSP path, the kernel and modules built by hand and started
+once; the libraries and the closed objects are the same as on 5.10.
+
+- Mainline has no ION allocator (removed in 5.11). The fork carries the
+  vendor's as one more module, `cvi_ion`, loaded first through the
+  module dependencies. Its memory is the region `ion@8b300000` in the
+  kernel fork's `sg2002-odin-video.dtsi`, 75 MB; that file also holds
+  the device nodes the modules bind to, with the vendor's bindings.
+- Mainline switches off clocks nobody asked for, and the modules touch
+  blocks without asking. The `base` module therefore keeps every clock
+  listed in its device-tree node running: the whole video, encoder and
+  NPU domain, as on the vendor kernel.
+- The fork does not build on 5.10, and Sophgo's repository does not build
+  on 7.3.
 
 ## What is closed
 
