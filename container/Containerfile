@@ -42,6 +42,19 @@ RUN curl -fsSL -o /tmp/tc.tar.xz \
 
 ENV ODIN_TOOLCHAIN_LINUX_GCC16=/opt/toolchains/riscv64-linux-musl-gcc16
 
+# The same for the Cortex-A53 of the SG2002: Bootlin's GCC 16.2 /
+# binutils 2.46 / glibc 2.44 for generic ARMv8-A. glibc and not musl
+# because Sophgo's closed ISP objects for ARM64 exist only for glibc.
+ARG BOOTLIN_TOOLCHAIN_ARM64=aarch64--glibc--bleeding-edge-2026.08-1
+ARG BOOTLIN_TOOLCHAIN_ARM64_SHA256=7314a5ba34253ad4b1a507badb322124cc2c5ca2313c6c6b78dad9d7e76b8c80
+RUN curl -fsSL -o /tmp/tc.tar.xz \
+        "https://toolchains.bootlin.com/downloads/releases/toolchains/aarch64/tarballs/${BOOTLIN_TOOLCHAIN_ARM64}.tar.xz" \
+    && echo "${BOOTLIN_TOOLCHAIN_ARM64_SHA256}  /tmp/tc.tar.xz" | sha256sum -c - \
+    && tar -xf /tmp/tc.tar.xz -C /opt/toolchains \
+    && mv "/opt/toolchains/${BOOTLIN_TOOLCHAIN_ARM64}" /opt/toolchains/aarch64-linux-glibc-gcc16 \
+    && /opt/toolchains/aarch64-linux-glibc-gcc16/relocate-sdk.sh \
+    && rm /tmp/tc.tar.xz
+
 # Buildroot refuses to run as root.
 RUN useradd -m -u 1000 builder
 USER builder
