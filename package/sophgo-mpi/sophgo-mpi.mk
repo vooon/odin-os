@@ -52,6 +52,15 @@ SOPHGO_MPI_SENSORS = $(call qstrip,$(BR2_PACKAGE_SOPHGO_MPI_SENSORS))
 
 # TARGET_MACHINE is what the vendor compiler reports; the Makefiles use it to
 # pick the prebuilt ISP algorithm objects (obj/*.<machine>.<chip>.o).
+ifeq ($(BR2_aarch64),y)
+SOPHGO_MPI_MACHINE = aarch64-linux-gnu
+# The vendor Makefiles link the libraries with ld directly, so libgcc's
+# helpers for atomic operations are not found. Have them inline; the A53
+# has no LSE instructions to choose at run time anyway.
+SOPHGO_MPI_ARCH_CFLAGS = -mno-outline-atomics
+else
+SOPHGO_MPI_MACHINE = riscv64-unknown-linux-musl
+endif
 # OPT_LEVEL replaces flags that only the vendor compiler understands; -Os is
 # the vendor's level for RISC-V. The vendor builds with -Werror, which this
 # code does not pass under Buildroot's compiler wrapper (hardening flags
@@ -62,8 +71,8 @@ SOPHGO_MPI_SENSORS = $(call qstrip,$(BR2_PACKAGE_SOPHGO_MPI_SENSORS))
 SOPHGO_MPI_MAKE_OPTS = \
 	CHIP_ARCH=$(call UPPERCASE,$(SOPHGO_MPI_CHIP)) \
 	CROSS_COMPILE=$(TARGET_CROSS) \
-	TARGET_MACHINE=riscv64-unknown-linux-musl \
-	OPT_LEVEL="-Os $(TARGET_OPTIMIZATION)" \
+	TARGET_MACHINE=$(SOPHGO_MPI_MACHINE) \
+	OPT_LEVEL="-Os $(TARGET_OPTIMIZATION) $(SOPHGO_MPI_ARCH_CFLAGS)" \
 	WARNING_LEVEL="-Wall -Wextra" \
 	OSDRV_PATH=$(SOPHGO_OSDRV_DIR) \
 	KERNEL_PATH=$(LINUX_DIR)

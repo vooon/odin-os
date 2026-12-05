@@ -20,7 +20,7 @@ details or unpublished third-party material here.
 | Path | Contents |
 | --- | --- |
 | `buildroot/` | Upstream Buildroot, submodule pinned to a release tag. Never edit it; bump the tag instead |
-| `configs/` | One `<board>_defconfig` per board, and only one: no variants of a board |
+| `configs/` | One `<board>_defconfig` per board, and only one: no variants of a board. The Duo 256M has two while the A53 is brought up, one per main core; the RISC-V one goes when the A53 one has caught up |
 | `board/<board>/` | Device tree, memory map, SD layout, overlays |
 | `board/common/<chip>/` | Files shared by all boards of a chip family |
 | `board/common/rootfs-overlay/` | Files added to the root filesystem, among them the start-up scripts in `etc/init.d` (ucode programs for procd) |

@@ -6,7 +6,7 @@
 
 # Device tree sources and the memory map header.
 define ODIN_LINUX_COPY_BOARD_FILES
-	cp $(ODIN_CHIP_DIR)/dts/*.dtsi $(ODIN_BOARD_DIR)/dts/*.dts* $(@D)/arch/riscv/boot/dts/cvitek/
+	cp $(ODIN_CHIP_DIR)/dts/*.dtsi $(ODIN_BOARD_DIR)/dts/*.dts* $(@D)/arch/$(KERNEL_ARCH)/boot/dts/cvitek/
 	cp $(ODIN_BOARD_DIR)/cvi_board_memmap.h $(@D)/scripts/dtc/include-prefixes/
 endef
 # Before every build, so that an edited device tree is picked up by

@@ -53,8 +53,10 @@ current compiler rejects, including two real bugs in the libraries.
 | ISP algorithms: `libisp_algo`, `libae`, `libawb`, `libaf` | object files in `sophgo/isp`, one set per toolchain and chip | image processing modules, exposure, white balance, focus |
 | `coda980.bin`, `monet.bin` | firmware binaries | run inside the H.264 and the H.265 encoder core |
 
-The object files come prebuilt for the vendor's RISC-V musl toolchain
-and link with ours unchanged. The `isp` repository also has source
+The object files come prebuilt per vendor toolchain and link with ours
+unchanged: the RISC-V musl set on the RISC-V boards, the ARM64 glibc set
+on the Cortex-A53 board (there is no ARM64 musl set, which is why that
+board uses glibc). The `isp` repository also has source
 templates for replacing exposure, white balance and focus
 (`algo/custom_*`). Everything else is compiled from source: the ISP
 framework (`libisp`), capture, scaler, encoder interface, sensor drivers

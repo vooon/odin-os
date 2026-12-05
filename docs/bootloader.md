@@ -145,13 +145,19 @@ Without networking and EFI the binary is about 410 kB. `fip.bin` is about
 
 ## The SG2002 and its Cortex-A53
 
-Read in the sources, not run:
+Built and booted on the Duo 256M:
 
-- The SG2002 in RISC-V mode uses the same chain. Mainline U-Boot has a
-  `milkv_duo_256m_defconfig`.
-- In ARM mode the same loader source is built for the A53, and the monitor
+- The SG2002 in RISC-V mode uses the same chain (board `milkv_duo_256m`).
+- In ARM mode (board `milkv_duo_256m_a53`, header pin 35 tied to ground at
+  power-on) the same loader source is built for the A53, and the monitor
   slot takes ARM Trusted Firmware in place of OpenSBI. Sophgo ships that
-  as a binary; we found no source for it.
-- Mainline U-Boot has no ARM build for this chip. The drivers are shared
-  with the RISC-V boards and the upstream device trees have the ARM side
-  of the SG2000, so the missing part is the platform glue.
+  as a binary, `plat/cv181x/prebuilt/bl31.bin` in the loader repository;
+  we found no source for it. It sits at 0x80000000 and U-Boot at
+  0x80200000, as in RISC-V mode.
+- Mainline U-Boot had no ARM build for this chip. Our fork adds one:
+  `ARCH_SOPHGO` with `arch/arm/mach-sophgo`, a device tree for the A53
+  side and `milkv_duo_256m_a53_defconfig`. The drivers and the board file
+  with the pin table are shared with the RISC-V build; reset goes through
+  PSCI.
+- `fip.bin` is built for one core: a card for one mode does not start in
+  the other.
