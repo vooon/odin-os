@@ -58,6 +58,15 @@ SOPHGO_MPI_MACHINE = aarch64-linux-gnu
 # helpers for atomic operations are not found. Have them inline; the A53
 # has no LSE instructions to choose at run time anyway.
 SOPHGO_MPI_ARCH_CFLAGS = -mno-outline-atomics
+
+# Sophgo's ARM64 objects were compiled against glibc. The closed ISP objects
+# use nothing musl lacks; the JSON archive calls strdup() by glibc's internal
+# name, which is renamed here.
+define SOPHGO_MPI_FIX_ARM64_PREBUILT
+	$(TARGET_OBJCOPY) --redefine-sym __strdup=strdup \
+		$(@D)/modules/bin/prebuilt/$(SOPHGO_MPI_MACHINE)/libcvi_json-c.a
+endef
+SOPHGO_MPI_POST_PATCH_HOOKS += SOPHGO_MPI_FIX_ARM64_PREBUILT
 else
 SOPHGO_MPI_MACHINE = riscv64-unknown-linux-musl
 endif

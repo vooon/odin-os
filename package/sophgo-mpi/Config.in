@@ -2,8 +2,8 @@
 config BR2_PACKAGE_SOPHGO_MPI
 	bool "sophgo-mpi"
 	depends on BR2_PACKAGE_SOPHGO_OSDRV
-	depends on (BR2_riscv && BR2_TOOLCHAIN_USES_MUSL) || \
-		(BR2_aarch64 && BR2_TOOLCHAIN_USES_GLIBC)
+	depends on BR2_riscv || BR2_aarch64
+	depends on BR2_TOOLCHAIN_USES_MUSL
 	help
 	  Sophgo's userspace libraries for the video path of the
 	  CV180x, CV181x and SG200x chips: system and buffer pools,
@@ -14,9 +14,9 @@ config BR2_PACKAGE_SOPHGO_MPI
 	  Everything is compiled from source except the ISP algorithms
 	  (image pipeline modules, exposure, white balance, focus),
 	  which Sophgo publishes as object files only; those are linked
-	  as they come. Those objects exist for RISC-V with musl and
-	  for ARM64 with glibc, which is why the C library is fixed per
-	  architecture.
+	  as they come. Sophgo publishes them for RISC-V with musl and
+	  for ARM64 with glibc; the ARM64 set uses nothing that musl
+	  lacks and is linked into a musl system here.
 
 	  Headers go to <staging>/usr/include/cvi_mpi, with a pkg-config
 	  file "cvi_mpi".
@@ -60,7 +60,6 @@ config BR2_PACKAGE_SOPHGO_MPI_TUNING
 
 endif
 
-comment "sophgo-mpi needs sophgo-osdrv, and RISC-V with musl or ARM64 with glibc"
-	depends on !BR2_PACKAGE_SOPHGO_OSDRV || \
-		!((BR2_riscv && BR2_TOOLCHAIN_USES_MUSL) || \
-		(BR2_aarch64 && BR2_TOOLCHAIN_USES_GLIBC))
+comment "sophgo-mpi needs sophgo-osdrv, RISC-V or ARM64, and a musl toolchain"
+	depends on !BR2_PACKAGE_SOPHGO_OSDRV || !(BR2_riscv || BR2_aarch64) || \
+		!BR2_TOOLCHAIN_USES_MUSL

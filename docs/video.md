@@ -55,8 +55,12 @@ current compiler rejects, including two real bugs in the libraries.
 
 The object files come prebuilt per vendor toolchain and link with ours
 unchanged: the RISC-V musl set on the RISC-V boards, the ARM64 glibc set
-on the Cortex-A53 board (there is no ARM64 musl set, which is why that
-board uses glibc). The `isp` repository also has source
+on the Cortex-A53 board. There is no ARM64 musl set, but the glibc one
+calls only standard C functions, so it is linked into our musl system as
+it is. One prebuilt archive (the JSON library) refers to `strdup` by
+glibc's internal name; the build renames that reference. Tested: the
+camera gives a correctly exposed and coloured picture, so the exposure
+and white balance objects run. The `isp` repository also has source
 templates for replacing exposure, white balance and focus
 (`algo/custom_*`). Everything else is compiled from source: the ISP
 framework (`libisp`), capture, scaler, encoder interface, sensor drivers
