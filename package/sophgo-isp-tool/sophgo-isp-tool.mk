@@ -42,7 +42,7 @@ SOPHGO_ISP_TOOL_CFLAGS = $(TARGET_CFLAGS) -Os -w \
 SOPHGO_ISP_TOOL_LIBS = \
 	-lcvi_rtsp_service -lcvi_rtsp -lcvi_ispd2 -lraw_dump \
 	`$(PKG_CONFIG_HOST_BINARY) --libs cvi_mpi` \
-	$(SOPHGO_MPI_DIR)/modules/bin/prebuilt/riscv64-unknown-linux-musl/libcvi_json-c.a \
+	$(SOPHGO_MPI_DIR)/modules/bin/prebuilt/$(SOPHGO_MPI_MACHINE)/libcvi_json-c.a \
 	-lliveMedia -lgroupsock -lBasicUsageEnvironment -lUsageEnvironment \
 	-ldl -lpthread -lm
 

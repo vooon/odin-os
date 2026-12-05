@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Kernel image for one slot: kernel and device tree. */
+/dts-v1/;
+
+/ {
+	description = "Odin OS kernel, Milk-V Duo 256M, Cortex-A53";
+	#address-cells = <2>;
+
+	images {
+		kernel-1 {
+			description = "Linux";
+			data = /incbin/("./Image.lzma");
+			type = "kernel";
+			arch = "arm64";
+			os = "linux";
+			compression = "lzma";
+			load = <0x0 0x80200000>;
+			entry = <0x0 0x80200000>;
+			hash-1 {
+				algo = "sha256";
+			};
+		};
+
+		fdt-sg2002_milkv_duo256m_a53_sd {
+			description = "device tree";
+			data = /incbin/("./sg2002_milkv_duo256m_a53_sd.dtb");
+			type = "flat_dt";
+			arch = "arm64";
+			compression = "none";
+			hash-1 {
+				algo = "sha256";
+			};
+		};
+	};
+
+	configurations {
+		default = "config-sg2002_milkv_duo256m_a53_sd";
+
+		config-sg2002_milkv_duo256m_a53_sd {
+			description = "Milk-V Duo 256M, Cortex-A53";
+			kernel = "kernel-1";
+			fdt = "fdt-sg2002_milkv_duo256m_a53_sd";
+		};
+	};
+};

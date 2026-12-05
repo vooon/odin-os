@@ -3,7 +3,7 @@
 config BR2_PACKAGE_ODIN_FSBL
 	bool "odin-fsbl (first-stage loader and fip.bin)"
 	depends on BR2_TARGET_UBOOT
-	depends on BR2_TARGET_OPENSBI
+	depends on BR2_TARGET_OPENSBI || BR2_aarch64
 	select BR2_PACKAGE_HOST_PYTHON3 # fiptool.py
 	select BR2_PACKAGE_HOST_PYTHON3_XZ # it imports lzma
 	help
