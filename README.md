@@ -7,7 +7,10 @@ Sophgo CV1800B / SG2002 boards. The flight stack itself lives in `odin-fc`.
 Status: runs on the Milk-V Duo (CV1800B) and boots on the Duo 256M
 (SG2002) in both RISC-V and Cortex-A53 mode. On the Duo it boots from our own boot chain,
 updates itself over USB with A/B slots, and the camera-to-encoder path
-works from test programs. The small core's firmware is not started yet.
+works from test programs. On the Duo 256M in Cortex-A53 mode, the target,
+it runs mainline Linux 7.3 with the vendor video stack: camera to H.265
+or H.264 over RTSP, JPEG, and the NPU. The small core's firmware is not
+started yet.
 Details in `docs/design.md`, "Implementation status".
 
 ## Layout

@@ -52,9 +52,10 @@ libraries.
 The Cortex-A53 board runs mainline Linux 7.3, which has none of what the
 modules took from the vendor kernel. With
 `BR2_PACKAGE_SOPHGO_OSDRV_MAINLINE` they are built from our fork,
-`vooon/odin-osdrv`, branch `odin-7.3`. Tested on the Duo 256M with the
-camera-to-RTSP path, the kernel and modules built by hand and started
-once; the libraries and the closed objects are the same as on 5.10.
+`vooon/odin-osdrv`, branch `odin-7.3`. Tested on the Duo 256M from the
+built image: H.265 and H.264 over RTSP at 1080p30, JPEG and MJPEG from a
+test program, and the NPU. The libraries and the closed objects are the
+same as on 5.10.
 
 - Mainline has no ION allocator (removed in 5.11). The fork carries the
   vendor's as one more module, `cvi_ion`, loaded first through the
@@ -67,6 +68,14 @@ once; the libraries and the closed objects are the same as on 5.10.
   NPU domain, as on the vendor kernel.
 - The fork does not build on 5.10, and Sophgo's repository does not build
   on 7.3.
+- The JPEG encoder must be handed single frames (`CVI_VPSS_GetChnFrame`,
+  `CVI_VENC_SendFrame`); bound to the scaler it times out, on 5.10 as
+  well.
+- The NPU needs only `/dev/cvi-tpu0` and `/dev/ion` from the kernel.
+  Sophgo's runtime (`sophgo/cviruntime` and its `cvikernel`) is open
+  source and builds for ARM64 musl with two small fixes. A face detector
+  (768x432 input) takes about 10 ms per inference and gives the same
+  output on both kernels. The runtime is not a package here yet.
 
 ## What is closed
 
@@ -274,6 +283,8 @@ Rules learned on the bench:
 
 Works on the Milk-V Duo from a bench test program: GC2083 at 1080p,
 scaled to 720p, H.264 at 30 fps; and from the vendor's tuning daemon,
-1080p H.265 over RTSP. Not done: a service that owns the
-pipeline, streaming out of the board, the NPU, sizing the memory region,
-tuning for our own lens, and the SG2002.
+1080p H.265 over RTSP. On the Duo 256M (SG2002, Cortex-A53, Linux 7.3)
+the same daemon gives 1080p H.265 and H.264, and the NPU works from a
+test program. Not done: a service that owns the pipeline, streaming out
+of the board, packaging the NPU runtime, sizing the memory region, and
+tuning for our own lens.
