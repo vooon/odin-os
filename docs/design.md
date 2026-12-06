@@ -91,7 +91,9 @@ environment is stored twice in its own partition, not as a file on FAT.
 - Primary path: connect USB and open the board's web page. The USB port
   is a network device (NCM) plus MTP for recordings and logs; the board
   hands the host an address with a one-client DHCP server. SSH on that
-  network is the console. The board needs no internet connection.
+  network is the console. The board needs no internet connection. A
+  serial console exists for bring-up; where it is on each board is in
+  [bootloader.md](bootloader.md).
 - The same web page is meant to be reachable over Wi-Fi when the board is
   on a network (no Wi-Fi yet).
 - A board's name is the first `compatible` string of its device tree
@@ -236,7 +238,7 @@ closed parts, memory and usage are described in [video.md](video.md).
 | procd as init with ucode start-up scripts | works on the Milk-V Duo |
 | Video: sensor, ISP, scaler, H.264 encoder | works on the Milk-V Duo from a test program (1080p in, 720p out, 30 fps); not integrated |
 | Milk-V Duo 256M (SG2002), RISC-V mode | boots to SSH and the agent with the same image layout; pin functions set by U-Boot; camera to H.265 over RTSP works through the tuning daemon (1080p30, GC2083); updates and the header's interfaces not tried yet |
-| Milk-V Duo 256M (SG2002), Cortex-A53 mode | chosen as the target. Board `milkv_duo_256m_a53` boots to SSH, the agent and SWUpdate: loader built for ARM, Sophgo's binary ARM Trusted Firmware, our ARM port of mainline U-Boot, mainline Linux 7.3 with the device tree in the kernel fork, musl. Camera to H.265 over RTSP works (1080p30, GC2083) with the vendor video modules ported to 7.3; NPU, JPEG and H.264 are not tried on this kernel. An update through the agent works (slot A to B). The small-core mailbox is not in its kernel configuration yet. Known fault: U-Boot passes the full 256 MB to Linux, including the 2 MB set aside for the small core's firmware; to fix before that core is started. Its update files carry the board name `milkv,duo256m-a53`, so the two modes do not accept each other's updates |
+| Milk-V Duo 256M (SG2002), Cortex-A53 mode | chosen as the target. Board `milkv_duo_256m_a53` boots to SSH, the agent and SWUpdate: loader built for ARM, Sophgo's binary ARM Trusted Firmware, our ARM port of mainline U-Boot, mainline Linux 7.3 with the device tree in the kernel fork, musl. Video works with the vendor modules ported to 7.3: camera to H.265 and H.264 over RTSP (1080p30, GC2083), JPEG and MJPEG from a test program. The NPU runs a face detector through Sophgo's open runtime, built outside this tree and not packaged yet. Updates through the agent work in both directions between the slots. The console is UART2 on header pins 6 and 7, because UART0 is kept for the control receiver; from Linux, UART0 (CRSF at 1562500 baud) and SPI2 (an inertial sensor and a barometer) were read on the header as a wiring test, both meant for the real-time core later. The small-core mailbox is not in its kernel configuration yet. Known fault: U-Boot passes the full 256 MB to Linux, including the 2 MB set aside for the small core's firmware; to fix before that core is started. Its update files carry the board name `milkv,duo256m-a53`, so the two modes do not accept each other's updates |
 | Health check, small-core start | not started |
 
 How the boot binary is built and what our patches are is in

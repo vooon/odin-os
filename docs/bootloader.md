@@ -141,7 +141,8 @@ Without networking and EFI the binary is about 410 kB. `fip.bin` is about
 - Fallback to the other slot when one does not come up. Slot choice,
   the attempt counter and switching slots after an update work.
 - The pins of the table one by one. The USB pins are right, since the USB
-  network gadget works.
+  network gadget works; on the Duo 256M so are the camera's, UART0,
+  UART2 and SPI2.
 
 ## The SG2002 and its Cortex-A53
 
@@ -161,3 +162,18 @@ Built and booted on the Duo 256M:
   PSCI.
 - `fip.bin` is built for one core: a card for one mode does not start in
   the other.
+
+### Console on the Cortex-A53 board
+
+U-Boot and Linux use UART2 on header pins 6 (TX) and 7 (RX), 115200
+baud. UART0, the chip's usual console on pins 16 and 17, is left to the
+control receiver: bytes arriving there would stop U-Boot's countdown, and
+it is one of only two UARTs whose interrupt reaches the real-time core.
+U-Boot sets the header's pin functions before its first output; Linux
+sets its own through the pin controller.
+
+The first-stage loader and ARM Trusted Firmware still print on UART0.
+The loader's divisor is 25 MHz / (16 x 115200) rounded down to 13, so its
+text comes out at 120192 baud, not 115200 (read in `uart_dw.c`; a device
+that fixes its rate from the first bytes it hears ends up at 120192).
+Moving or silencing that output is open.
