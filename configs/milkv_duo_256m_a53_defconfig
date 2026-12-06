@@ -39,7 +39,7 @@ BR2_ROOTFS_POST_SCRIPT_ARGS="milkv_duo_256m_a53"
 # Kernel: mainline 7.3 with our device tree (branch odin-7.3 of the fork)
 BR2_LINUX_KERNEL=y
 BR2_LINUX_KERNEL_CUSTOM_TARBALL=y
-BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="https://github.com/vooon/odin-linux/archive/541c45273eb8fb51b8fd141b9ab91063862f3b25/odin-linux-541c45273eb8fb51b8fd141b9ab91063862f3b25.tar.gz"
+BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="https://github.com/vooon/odin-linux/archive/b61b6af33949c45a304e728f2034bdc3a7bade9d/odin-linux-b61b6af33949c45a304e728f2034bdc3a7bade9d.tar.gz"
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
 BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="$(BR2_EXTERNAL_ODIN_PATH)/board/milkv_duo_256m_a53/linux/defconfig"
 BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_ODIN_PATH)/board/common/linux/odin.config"
@@ -82,7 +82,7 @@ BR2_ODIN_CHIP_DIR="$(BR2_EXTERNAL_ODIN_PATH)/board/common/cv181x"
 BR2_TARGET_UBOOT=y
 BR2_TARGET_UBOOT_BUILD_SYSTEM_KCONFIG=y
 BR2_TARGET_UBOOT_CUSTOM_TARBALL=y
-BR2_TARGET_UBOOT_CUSTOM_TARBALL_LOCATION="https://github.com/vooon/odin-u-boot/archive/0c76fa2ef21bf63c8936e2531bb3a0818e8d549d/odin-u-boot-0c76fa2ef21bf63c8936e2531bb3a0818e8d549d.tar.gz"
+BR2_TARGET_UBOOT_CUSTOM_TARBALL_LOCATION="https://github.com/vooon/odin-u-boot/archive/376e20074b0aa9396459afd99598ef8f2d73a82a/odin-u-boot-376e20074b0aa9396459afd99598ef8f2d73a82a.tar.gz"
 BR2_TARGET_UBOOT_BOARD_DEFCONFIG="milkv_duo_256m_a53"
 BR2_TARGET_UBOOT_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_ODIN_PATH)/board/milkv_duo_256m_a53/u-boot/odin.config"
 BR2_TARGET_UBOOT_NEEDS_DTC=y
