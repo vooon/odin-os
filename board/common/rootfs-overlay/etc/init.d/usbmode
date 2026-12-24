@@ -1,0 +1,24 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: Apache-2.0
+// rc: start=45 stop=38
+//
+// Role of the single USB port: gadget while a cable to a PC is there, host
+// for the Wi-Fi module otherwise. See /usr/sbin/odin-usbmode.
+
+import { run, daemon } from 'odin.rc';
+import * as fs from 'fs';
+
+run({
+	name: 'usbmode',
+	setup: function() {
+		// Nothing to switch on a kernel built for one role only.
+		if (!length(fs.glob('/sys/class/usb_role/*/role')) &&
+		    !fs.access('/proc/cviusb/otg_role')) {
+			warn('usbmode: this kernel has no role switch\n');
+			return false;
+		}
+	},
+	instances: () => ({
+		main: daemon([ '/usr/sbin/odin-usbmode' ]),
+	}),
+});
