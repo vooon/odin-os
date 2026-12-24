@@ -23,8 +23,6 @@ UCODE_CONF_OPTS = \
 	-DLOG_SUPPORT=ON \
 	-DSOCKET_SUPPORT=ON \
 	-DUCI_SUPPORT=OFF \
-	-DRTNL_SUPPORT=OFF \
-	-DNL80211_SUPPORT=OFF \
 	-DFFI_SUPPORT=OFF \
 	-DDEBUG_SUPPORT=OFF \
 	-DNETADDR_SUPPORT=OFF \
@@ -32,6 +30,15 @@ UCODE_CONF_OPTS = \
 	-DSERIAL_SUPPORT=OFF \
 	-DZLIB_SUPPORT=OFF \
 	-DDIGEST_SUPPORT=OFF
+
+# The netlink modules (Wi-Fi and network configuration from scripts; wpad's
+# own scripts use them) are written against libnl-tiny.
+ifeq ($(BR2_PACKAGE_LIBNL_TINY),y)
+UCODE_DEPENDENCIES += libnl-tiny
+UCODE_CONF_OPTS += -DRTNL_SUPPORT=ON -DNL80211_SUPPORT=ON
+else
+UCODE_CONF_OPTS += -DRTNL_SUPPORT=OFF -DNL80211_SUPPORT=OFF
+endif
 
 # Module search path. System directories first, so that nothing on the
 # data partition can replace a module the start-up scripts use; then
