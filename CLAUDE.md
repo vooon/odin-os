@@ -63,6 +63,12 @@ To build a component from a local clone, set `<PKG>_OVERRIDE_SRCDIR` in
 - Record whether a statement is built and tested, read from source, or an
   assumption. Keep `docs/design.md` current: replace superseded statements,
   do not append to them.
+- RAM is the scarce resource, storage is not: Linux has about 160 MB on the
+  SG2002 and shares it with video pipelines and NPU models in flight. Weigh
+  an addition by the memory it holds while running, not by its size in the
+  image. Give a new daemon's resident memory and a kernel module's size in
+  the pull request. Build optional drivers as modules and load them on
+  demand; do not start a service that is not needed yet.
 - The update path must stay independent of the flight stack: nothing in the
   updater may depend on the controller or on the message schema.
 - Never write to a board's flash, and do not rewrite an SD card, without the
