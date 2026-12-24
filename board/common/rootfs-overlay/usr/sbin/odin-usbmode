@@ -1,0 +1,156 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: Apache-2.0
+//
+// Chooses the role of the board's single USB port:
+//
+//   cable to a PC present   device: the gadget (network, MTP)
+//   no cable                host: the on-board Wi-Fi module
+//
+// The port starts as a device (kernel default), so a board whose software
+// is broken stays reachable over the connector. This daemon only moves
+// away from that when it is sure there is no cable.
+//
+// Where "cable present" comes from is set in /etc/odin/usbmode.json:
+//
+//   { "cable": { "value_file": "/sys/.../value" } }
+//       A file that reads 1 with a cable and 0 without (a GPIO on VBUS).
+//       Add "active_low": true if it is the other way round.
+//
+//   { "cable": { "absent_file": "/run/usb-host" } }       (the default)
+//       For a bench board that cannot sense the cable: the cable counts
+//       as present unless this file exists. If the file holds a number,
+//       the port goes back to device mode that many seconds after the
+//       file was first seen, and the file is removed:
+//           echo 60 > /run/usb-host     host for one minute
+//           touch /run/usb-host         host until the file is removed
+//
+// Optional: "mux_file", a GPIO value file of an external USB switch;
+// 0 selects the connector, 1 the Wi-Fi module.
+
+import * as fs from 'fs';
+
+const CONF = '/etc/odin/usbmode.json';
+const STATE = '/tmp/run/usb-mode';
+
+let conf = {
+	cable: { absent_file: '/run/usb-host' },
+	mux_file: null,
+	poll_ms: 500,
+	// Readings in a row that must agree before the role changes.
+	settle: 2,
+};
+
+function log(msg) {
+	warn(`usbmode: ${msg}\n`);
+}
+
+function now() {
+	return clock(true)[0];
+}
+
+let text = fs.readfile(CONF);
+if (text) {
+	try {
+		conf = { ...conf, ...json(text) };
+	} catch (e) {
+		log(`${CONF}: ${e}; using the defaults`);
+	}
+}
+
+let absent_seen = null;
+
+function cable_present() {
+	let c = conf.cable ?? {};
+
+	if (c.value_file) {
+		let v = fs.readfile(c.value_file);
+		// Unreadable: stay with the connector.
+		if (v == null)
+			return true;
+		return (trim(v) == '1') != !!c.active_low;
+	}
+
+	if (!c.absent_file || !fs.access(c.absent_file)) {
+		absent_seen = null;
+		return true;
+	}
+	absent_seen ??= now();
+	let secs = +trim(fs.readfile(c.absent_file) ?? '');
+	if (secs > 0 && now() - absent_seen >= secs) {
+		fs.unlink(c.absent_file);
+		absent_seen = null;
+		return true;
+	}
+	return false;
+}
+
+// Mainline kernels have a role switch; the vendor 5.10 kernel has its own file.
+function role_file() {
+	let sw = fs.glob('/sys/class/usb_role/*/role')?.[0];
+	if (!sw && fs.access('/proc/cviusb/otg_role'))
+		sw = '/proc/cviusb/otg_role';
+	return sw;
+}
+
+function set_role(role) {
+	let sw = role_file();
+	if (!sw || fs.writefile(sw, role + '\n') == null) {
+		log(`cannot set role ${role}`);
+		return false;
+	}
+	return true;
+}
+
+function set_mux(value) {
+	if (conf.mux_file && fs.writefile(conf.mux_file, value + '\n') == null)
+		log(`cannot write ${conf.mux_file}`);
+}
+
+function rc(script, action) {
+	return system([ `/etc/init.d/${script}`, action ]);
+}
+
+function to_host() {
+	// Do not take the gadget down for a role that cannot be set.
+	if (!role_file()) {
+		log('no role switch; staying a device');
+		return false;
+	}
+	rc('dhcp', 'stop');
+	rc('usbgadget', 'stop');
+	set_mux(1);
+	return set_role('host');
+}
+
+function to_device() {
+	set_mux(0);
+	if (!set_role('device'))
+		return false;
+	rc('usbgadget', 'start');
+	rc('dhcp', 'start');
+	return true;
+}
+
+// The start-up scripts have already brought the gadget up.
+let role = 'device';
+let agree = 0;
+
+fs.mkdir('/tmp/run', 0755);
+fs.writefile(STATE, role + '\n');
+log(`started as ${role}; cable from ${conf.cable?.value_file ?? conf.cable?.absent_file}`);
+
+for (;;) {
+	let want = cable_present() ? 'device' : 'host';
+
+	if (want == role) {
+		agree = 0;
+	} else if (++agree >= conf.settle) {
+		log(`${role} -> ${want}`);
+		if ((want == 'host' ? to_host : to_device)()) {
+			role = want;
+			fs.writefile(STATE, role + '\n');
+		}
+		agree = 0;
+	}
+	sleep(conf.poll_ms);
+}
