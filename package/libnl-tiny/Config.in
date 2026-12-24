@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+config BR2_PACKAGE_LIBNL_TINY
+	bool "libnl-tiny"
+	help
+	  OpenWrt's small replacement for libnl: the core and generic
+	  netlink parts only. ucode's nl80211 and rtnl modules and wpad
+	  are written against it.
+
+	  https://github.com/openwrt/libnl-tiny

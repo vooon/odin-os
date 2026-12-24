@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+config BR2_PACKAGE_ODIN_WPAD
+	bool "odin-wpad"
+	depends on !BR2_STATIC_LIBS # ucode
+	depends on BR2_TOOLCHAIN_HAS_SYNC_4 # ucode
+	select BR2_PACKAGE_JSON_C
+	select BR2_PACKAGE_LIBUBOX
+	select BR2_PACKAGE_UBUS
+	select BR2_PACKAGE_UCODE
+	select BR2_PACKAGE_UDEBUG
+	select BR2_PACKAGE_LIBNL_TINY
+	select BR2_PACKAGE_MBEDTLS
+	help
+	  wpad: hostapd and wpa_supplicant in one program, with OpenWrt's
+	  ubus and ucode interfaces, built with mbedTLS. Access point and
+	  client mode of the Wi-Fi module are one service this way.
+
+	  The source is OpenWrt's hostapd package kept as a patched tree.
+
+	  https://github.com/vooon/odin-wpad

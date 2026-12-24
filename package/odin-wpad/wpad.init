@@ -1,0 +1,24 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: Apache-2.0
+// rc: start=60 stop=30
+//
+// wpad: the access point side (hostapd) and the client side
+// (wpa_supplicant) of Wi-Fi, two instances of one program, as on OpenWrt.
+// Both start without any interface and wait to be told over ubus or their
+// control sockets; they log to the system log.
+
+import { run, daemon } from 'odin.rc';
+import * as fs from 'fs';
+
+run({
+	name: 'wpad',
+	setup: function() {
+		fs.mkdir('/var/run/hostapd', 0755);
+		fs.mkdir('/var/run/wpa_supplicant', 0755);
+	},
+	instances: () => ({
+		hostapd: daemon([ '/usr/sbin/hostapd', '-s', '-g', '/var/run/hostapd/global' ]),
+		supplicant: daemon([ '/usr/sbin/wpa_supplicant', '-n', '-s',
+		                     '-g', '/var/run/wpa_supplicant/global' ]),
+	}),
+});
