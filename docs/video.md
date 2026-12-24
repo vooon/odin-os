@@ -73,9 +73,18 @@ same as on 5.10.
   well.
 - The NPU needs only `/dev/cvi-tpu0` and `/dev/ion` from the kernel.
   Sophgo's runtime (`sophgo/cviruntime` and its `cvikernel`) is open
-  source and builds for ARM64 musl with two small fixes. A face detector
-  (768x432 input) takes about 10 ms per inference and gives the same
-  output on both kernels. The runtime is not a package here yet.
+  source and is the package `sophgo-cviruntime`: the two libraries, the
+  headers and `cviruntime.pc` for programs built here, and with
+  `BR2_PACKAGE_SOPHGO_CVIRUNTIME_TEST` the program `npu_test MODEL [N]`,
+  which runs a model on a fixed input and prints the time per run and a
+  checksum of the outputs. The package compiles the sources directly, as
+  the four CMake projects would for the cv181x chips, with Sophgo's 2020
+  copy of flatbuffers for the model file's schema, and carries one fix
+  for musl. Models are not packaged.
+- Measured with a build made by hand from the same commits: a face
+  detector (768x432 input) takes about 10 ms per inference and gives the
+  same output on both kernels. The package builds; it has not been run
+  on the board yet.
 
 ## What is closed
 
@@ -286,5 +295,4 @@ scaled to 720p, H.264 at 30 fps; and from the vendor's tuning daemon,
 1080p H.265 over RTSP. On the Duo 256M (SG2002, Cortex-A53, Linux 7.3)
 the same daemon gives 1080p H.265 and H.264, and the NPU works from a
 test program. Not done: a service that owns the pipeline, streaming out
-of the board, packaging the NPU runtime, sizing the memory region, and
-tuning for our own lens.
+of the board, sizing the memory region, and tuning for our own lens.

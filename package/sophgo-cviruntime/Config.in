@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+config BR2_PACKAGE_SOPHGO_CVIRUNTIME
+	bool "sophgo-cviruntime"
+	depends on BR2_PACKAGE_SOPHGO_OSDRV
+	depends on BR2_PACKAGE_SOPHGO_OSDRV_CHIP = "cv181x"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on !BR2_STATIC_LIBS
+	help
+	  Sophgo's runtime for the neural processing unit (TPU) of the
+	  SG2002 and its relatives: libcviruntime loads a .cvimodel and
+	  runs it, libcvikernel writes the unit's command buffers. Both
+	  are open source. From the kernel they need /dev/cvi-tpu0 and
+	  /dev/ion, which the sophgo-osdrv modules provide.
+
+	  Models are not part of the package.
+
+	  https://github.com/sophgo/cviruntime
+
+if BR2_PACKAGE_SOPHGO_CVIRUNTIME
+
+config BR2_PACKAGE_SOPHGO_CVIRUNTIME_TEST
+	bool "npu_test"
+	help
+	  A small program that loads a model, runs it a number of times
+	  on a fixed input and prints the time per run and a checksum of
+	  every output: "npu_test MODEL.cvimodel [N]".
+
+endif
+
+comment "sophgo-cviruntime needs sophgo-osdrv for cv181x, C++ and dynamic libraries"
+	depends on !BR2_PACKAGE_SOPHGO_OSDRV || !BR2_INSTALL_LIBSTDCPP || BR2_STATIC_LIBS
