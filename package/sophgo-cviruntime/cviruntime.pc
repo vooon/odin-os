@@ -1,0 +1,9 @@
+prefix=/usr
+includedir=${prefix}/include/cviruntime
+libdir=${prefix}/lib
+
+Name: cviruntime
+Description: Sophgo runtime for the neural processing unit (cv181x)
+Version: master
+Cflags: -I${includedir}
+Libs: -L${libdir} -lcviruntime -lcvikernel

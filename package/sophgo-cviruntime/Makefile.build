@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Builds libcvikernel.so and libcviruntime.so for the cv181x chips (SG2002,
+# SG2000, CV181x) from sophgo/cviruntime in the current directory and
+# cvikernel, cvibuilder and flatbuffers under deps/. It does what the four
+# CMakeLists.txt do for CHIP=cv181x, RUNTIME=SOC; the comment at each step
+# names the file it follows.
+#
+# Variables: CC CXX AR HOSTCXX CFLAGS CXXFLAGS LDFLAGS VERSION.
+
+B := build
+FB := deps/flatbuffers
+K := deps/cvikernel
+SCHEMA := deps/cvibuilder/proto
+GEN := $(B)/gen
+
+CHIP := cv181x
+CHIPID := 0x3
+SOC := src/soc/181x
+
+# Upstream adds -Werror, which this code does not pass with a current
+# compiler.
+WARN := -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers
+COMMON := -fPIC -fno-strict-aliasing -ftree-vectorize $(WARN) -DCHIPID=$(CHIPID)
+
+all: $(B)/lib/libcviruntime.so
+
+# --- flatc for the build machine (flatbuffers/CMakeLists.txt, FlatBuffers_Compiler_SRCS)
+FLATC_SRCS := \
+	$(addprefix $(FB)/src/,idl_parser.cpp idl_gen_text.cpp reflection.cpp util.cpp \
+		flatc.cpp flatc_main.cpp code_generators.cpp) \
+	$(patsubst %,$(FB)/src/idl_gen_%.cpp,cpp csharp dart kotlin go java js_ts php \
+		python lobster lua rust fbs grpc json_schema swift) \
+	$(patsubst %,$(FB)/grpc/src/compiler/%_generator.cc,cpp go java python)
+FLATC_OBJS := $(patsubst %,$(B)/host/%.o,$(FLATC_SRCS))
+
+$(B)/host/%.o: %
+	@mkdir -p $(dir $@)
+	$(HOSTCXX) -std=c++11 -O1 -w -I$(FB)/include -I$(FB)/grpc -c $< -o $@
+
+$(B)/flatc: $(FLATC_OBJS)
+	$(HOSTCXX) -o $@ $^
+
+# --- headers of the model file's schema (cvibuilder/CMakeLists.txt)
+GEN_HEADERS := $(GEN)/cvibuilder/cvimodel_generated.h $(GEN)/cvibuilder/parameter_generated.h
+
+$(GEN)/cvibuilder/%_generated.h: $(SCHEMA)/%.fbs $(B)/flatc
+	@mkdir -p $(dir $@)
+	$(B)/flatc -o $(dir $@) --cpp $<
+
+# --- cvikernel (cvikernel/CMakeLists.txt)
+K_SRCS := $(wildcard $(K)/src/*.c) \
+	$(sort $(shell find $(K)/src/bm1822 $(K)/src/cv1822 $(K)/src/cv181x -name '*.c'))
+K_OBJS := $(patsubst %,$(B)/obj/%.o,$(K_SRCS))
+
+$(B)/obj/$(K)/%.c.o: $(K)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu99 $(CFLAGS) $(COMMON) -I$(K)/include -I$(K)/src -c $< -o $@
+
+$(B)/lib/libcvikernel.so: $(K_OBJS)
+	@mkdir -p $(dir $@)
+	$(CC) -shared -Wl,-soname,libcvikernel.so $(LDFLAGS) -o $@ $^ -lm
+
+# --- cviruntime (CMakeLists.txt, src/CMakeLists.txt, src/soc/181x/CMakeLists.txt)
+# The cv181x back end takes its command buffers uncompressed, so no lz4.
+RT_SRCS := \
+	$(patsubst %,src/common/%.cpp,model neuron program stream section runtime \
+		debug taskpool shared_mem alloc) \
+	$(patsubst %,src/common/kernel_function/%.cpp,kernelFunc euclideanDist \
+		matrixMul grayImageLight tdmaCopy) \
+	$(patsubst %,src/common/cpu_function/%.cpp,deformableconv deform_im2col \
+		instancenorm interpolation quant proposal roi_pooling frcn_detection \
+		reducel2 reducemean reducemax retinaface_detection softmax preprocess \
+		transpose ssd_detection argmax argmax_v2 argmax_v3 pixelshuffle \
+		yolo_detection embedding gathernd grid_sampler cumsum \
+		gatherelements_pt topk) \
+	src/soc/runtime_bmkernel.cpp \
+	$(patsubst %,$(SOC)/%.cpp,bmruntime_soc cvi_rt_181x cvi181x_device_mem tpu_pmu) \
+	$(patsubst %,src/soc/common/%.cpp,cvi_device_mem cvi_rt_base cviruntime_context) \
+	$(SOC)/bm_dmabuf.c
+RT_OBJS := $(patsubst %,$(B)/obj/%.o,$(RT_SRCS))
+RT_FLAGS := $(COMMON) -DCHIP=$(CHIP) -DRUNTIME_VERSION=\"$(VERSION)\" \
+	-DENABLE_CPU_FUNC -DENABLE_PMU -DION_CACHE_OPEN -DMULTI_PROCESS \
+	-Iinclude -Isrc/common -Isrc/common/kernel_function -I$(SOC) -Isrc/soc/common \
+	-I$(GEN) -I$(FB)/include -I$(K)/include
+
+$(RT_OBJS): | $(GEN_HEADERS)
+
+$(B)/obj/src/%.cpp.o: src/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) -std=gnu++11 $(CXXFLAGS) $(RT_FLAGS) -c $< -o $@
+
+$(B)/obj/src/%.c.o: src/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(RT_FLAGS) -c $< -o $@
+
+$(B)/lib/libcviruntime.so: $(RT_OBJS) $(B)/lib/libcvikernel.so
+	$(CXX) -shared -Wl,-soname,libcviruntime.so $(LDFLAGS) -o $@ $(RT_OBJS) \
+		-L$(B)/lib -lcvikernel -ldl -lpthread
+
+.PHONY: all
