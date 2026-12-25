@@ -8,9 +8,11 @@ Status: runs on the Milk-V Duo (CV1800B) and boots on the Duo 256M
 (SG2002) in both RISC-V and Cortex-A53 mode. On the Duo it boots from our own boot chain,
 updates itself over USB with A/B slots, and the camera-to-encoder path
 works from test programs. On the Duo 256M in Cortex-A53 mode, the target,
-it runs mainline Linux 7.3 with the vendor video stack: camera to H.265
-or H.264 over RTSP, JPEG, and the NPU. The small core's firmware is not
-started yet.
+it runs mainline Linux 7.3.11 with the vendor video stack: camera to
+H.265 or H.264 over RTSP, JPEG, and the NPU. That image also has Wi-Fi
+(access point or station, on a USB module), a parameter store for the
+settings, and a USB port that is a device or a host. The small core's
+firmware is not started yet.
 Details in `docs/design.md`, "Implementation status".
 
 ## Layout
@@ -22,18 +24,25 @@ Details in `docs/design.md`, "Implementation status".
 | `board/` | Per-board files: device tree, memory map, SD card layout |
 | `patches/` | Patches for components we do not fork |
 | `package/` | Packages for the vendor components and our own tools |
-| `container/` | Build container: Buildroot host dependencies and the vendor toolchains |
+| `container/` | Build container: Buildroot host dependencies, the Bootlin GCC 16 toolchains everything is built with, and the vendor toolchains |
 | `docs/` | Design and documentation; start with `docs/design.md`. Boot chain: `docs/bootloader.md`. Init and services: `docs/init.md`. Scripting rules: `docs/scripting.md`. Video: `docs/video.md` |
 
 ## Sources
 
-The kernel, first-stage loader and FreeRTOS support come from forks of
-Sophgo's repositories, and U-Boot from mainline with our board patches.
-All are fetched at pinned commits: `vooon/odin-linux`, `vooon/odin-u-boot`,
-`vooon/odin-fsbl`, `vooon/odin-freertos`.
+The kernel, video modules and first-stage loader come from forks of
+Sophgo's repositories, U-Boot from mainline with our board patches, the
+Wi-Fi daemons and driver from forks of OpenWrt's and OpenIPC's trees.
+All are fetched at pinned commits or release tags: `vooon/odin-linux`,
+`vooon/odin-osdrv`, `vooon/odin-u-boot`, `vooon/odin-fsbl`,
+`vooon/odin-wpad`, `vooon/odin-realtek-wlan`, `vooon/odin-param`,
+`vooon/ubox`. `vooon/odin-freertos` is for the small core's firmware,
+which no package builds yet. The table is in `docs/design.md`, "Sources".
 
 To build a component from a local clone during development, set its
-`<PKG>_OVERRIDE_SRCDIR` in `local.mk` (not tracked).
+`<PKG>_OVERRIDE_SRCDIR` in `output/<board>/local.mk` (not tracked).
+`build.sh` mounts the clones of the kernel, U-Boot, loader and FreeRTOS
+forks that lie beside this directory at `/src/<name>` in the container;
+other clones are not mounted.
 
 
 ## Building
@@ -72,7 +81,10 @@ own files.
 
 Built images contain binary components from Sophgo that have no source
 and no stated licence: the ISP algorithm objects and the video encoder
-firmware (listed in [docs/video.md](docs/video.md), "What is closed").
+firmware (listed in [docs/video.md](docs/video.md), "What is closed"),
+and on the Cortex-A53 board the ARM Trusted Firmware binary. That board's
+image also has Realtek's firmware inside the Wi-Fi driver module, and
+Sophgo's NPU runtime, which has source but no licence file.
 The build fetches them from Sophgo's public repositories; nothing of them
 is stored here. The terms for passing a built image on are therefore
 unknown.
