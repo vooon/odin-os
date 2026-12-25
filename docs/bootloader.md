@@ -44,8 +44,10 @@ no fallback, so it should change rarely.
 
 - **No small-core image.** The loader can start the small core from a
   third slot of `fip.bin`. We leave that slot empty; the loader supports
-  that. U-Boot is meant to start the small core from the active firmware
-  slot (not done yet).
+  that, and then sets the core's start address, clears the mailbox
+  message slots and leaves the core in reset. On `milkv_duo_256m_a53`
+  U-Boot starts the core from the active firmware slot with `rtcore
+  start` (see [design.md](design.md)).
 - **Header on the second loader.** The loader and `fiptool.py` accept
   U-Boot only with a 32-byte header at the start of the image:
 
@@ -139,7 +141,7 @@ Without networking and EFI the binary is about 410 kB. `fip.bin` is about
 
 ## Not tested
 
-- The small-core SBI calls, and starting the small core from U-Boot.
+- The small-core SBI calls.
 - `reset` typed at the U-Boot prompt.
 - Fallback to the other slot when one does not come up. Slot choice,
   the attempt counter and switching slots after an update work.
