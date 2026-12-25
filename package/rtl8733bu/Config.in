@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+config BR2_PACKAGE_RTL8733BU
+	bool "rtl8733bu"
+	depends on BR2_LINUX_KERNEL
+	help
+	  Realtek's out-of-tree driver for the RTL8733BU and RTL8731BU
+	  USB Wi-Fi chips (module 8733bu). Mainline Linux has no driver
+	  for them. The firmware is built into the module.
+
+	  The kernel needs CONFIG_CFG80211 and USB host support.
+
+	  https://github.com/vooon/odin-realtek-wlan
