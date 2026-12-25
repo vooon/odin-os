@@ -8,7 +8,7 @@
 //                                            ->  udhcpd or udhcpc
 //
 // - WIFI_MODE off:      nothing runs, the driver is unloaded.
-// - access point:       hostapd on WIFI_AP_CHAN, address 192.168.43.1/24,
+// - access point:       hostapd on WIFI_AP_CHAN, address WIFI_AP_ADDR/24,
 //                       a DHCP server for the clients.
 // - station:            wpa_supplicant with the stored networks, a DHCP
 //                       client.
@@ -43,10 +43,8 @@ import {
 const IFACE = 'wlan0';
 const DRIVER_MODULE = '8733bu';
 const RUN = '/var/run/odin-wifi';
-const AP_ADDRESS = '192.168.43.1';
-const AP_POOL = [ '192.168.43.10', '192.168.43.50' ];
+const AP_POOL = [ 100, 149 ];   // last number of the clients' addresses
 const WPA_CTRL = '/var/run/wpa_supplicant';
-const HOSTNAME = trim(fs.readfile('/proc/sys/kernel/hostname') ?? 'odin');
 
 const FREQ_2G = [ 2412, 2417, 2422, 2427, 2432, 2437, 2442, 2447, 2452, 2457, 2462, 2467, 2472 ];
 const FREQ_5G = [ 5180, 5200, 5220, 5240, 5260, 5280, 5300, 5320, 5500, 5520, 5540, 5560, 5580,
@@ -120,7 +118,13 @@ function txpower_apply(dbm) {
 
 function txpower_now() {
 	let info = nl80211.request(nl80211.const.NL80211_CMD_GET_INTERFACE, 0, { dev: IFACE });
-	return info?.wiphy_tx_power_level != null ? info.wiphy_tx_power_level / 100 : null;
+	let mbm = info?.wiphy_tx_power_level;
+	if (mbm == null)
+		return null;
+	// The kernel sends a signed number; the module reads it as unsigned.
+	if (mbm >= 0x80000000)
+		mbm -= 0x100000000;
+	return mbm / 100;
 }
 
 // --- DHCP child -----------------------------------------------------------
@@ -190,7 +194,9 @@ function station_start(cfg) {
 	                      { driver: 'nl80211', iface: IFACE, config, ctrl: WPA_CTRL });
 	if (!reply)
 		return `wpa_supplicant refused the interface: ${ubus.error()}`;
-	dhcp_start([ '/sbin/udhcpc', '-f', '-i', IFACE, '-x', `hostname:${HOSTNAME}`, '-t', '5', '-A', '5' ]);
+	// The name the board has now: it can follow a parameter.
+	let hostname = trim(fs.readfile('/proc/sys/kernel/hostname') ?? '') || 'odin';
+	dhcp_start([ '/sbin/udhcpc', '-f', '-i', IFACE, '-x', `hostname:${hostname}`, '-t', '5', '-A', '5' ]);
 	return null;
 }
 
@@ -205,11 +211,29 @@ function station_connected() {
 
 // --- access point -----------------------------------------------------------
 
+// The first three numbers of the access point's address, or null when it
+// is not a usable one. The last number must leave the clients' range free.
+function ap_network(address) {
+	let m = match(address ?? '', /^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$/);
+	if (!m)
+		return null;
+	for (let i = 1; i <= 4; i++)
+		if (+m[i] > 255)
+			return null;
+	let first = +m[1], last = +m[4];
+	if (first == 0 || first == 127 || first >= 224 || last == 0 || last == 255 ||
+	    (last >= AP_POOL[0] && last <= AP_POOL[1]))
+		return null;
+	return `${+m[1]}.${+m[2]}.${+m[3]}`;
+}
+
 function ap_problem(cfg) {
 	if (!length(cfg.AP_SSID))
 		return 'WIFI_AP_SSID is empty';
 	if (length(cfg.AP_PASS) < 8)
 		return 'WIFI_AP_PASS is not set or shorter than 8 characters';
+	if (!ap_network(cfg.AP_ADDR))
+		return 'WIFI_AP_ADDR is not a usable address';
 	return null;
 }
 
@@ -234,7 +258,8 @@ function ap_start(cfg) {
 		return 'cannot write the configuration';
 	if (!conn.call('hostapd', 'config_add', { iface: IFACE, config }))
 		return `hostapd refused the interface: ${ubus.error()}`;
-	system([ 'ip', 'addr', 'replace', `${AP_ADDRESS}/24`, 'dev', IFACE ]);
+	let net = ap_network(cfg.AP_ADDR);
+	system([ 'ip', 'addr', 'replace', `${cfg.AP_ADDR}/24`, 'dev', IFACE ]);
 
 	// No router and no name server are offered: the board is not a way to
 	// the Internet, and a phone then keeps its own.
@@ -244,8 +269,8 @@ function ap_start(cfg) {
 	let dhcp_config = `${RUN}/udhcpd-${IFACE}.conf`;
 	fs.writefile(dhcp_config, join('\n', [
 		`interface ${IFACE}`,
-		`start ${AP_POOL[0]}`,
-		`end ${AP_POOL[1]}`,
+		`start ${net}.${AP_POOL[0]}`,
+		`end ${net}.${AP_POOL[1]}`,
 		'max_leases 32',
 		`lease_file ${leases}`,
 		'opt subnet 255.255.255.0',
@@ -287,7 +312,7 @@ function start(what, cfg) {
 	state = what;
 	note = '';
 	txpower_apply(cfg.TXPWR);
-	log(what == 'ap' ? `access point "${cfg.AP_SSID}" on channel ${cfg.AP_CHAN}` : 'station started');
+	log(what == 'ap' ? `access point "${cfg.AP_SSID}" on channel ${cfg.AP_CHAN}, address ${cfg.AP_ADDR}` : 'station started');
 	return true;
 }
 

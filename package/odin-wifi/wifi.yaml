@@ -75,6 +75,18 @@ parameters:
     longDesc: 1 to 14 is the 2.4 GHz band, 36 and above the 5 GHz band.
     group: WiFi
     category: System
+  - name: WIFI_AP_ADDR
+    type: String
+    default: "192.168.4.1"
+    maxLength: 15
+    shortDesc: Access point address
+    longDesc: >-
+      IPv4 address of the board on its own access point. The network is
+      the /24 around it; clients get addresses .100 to .149 of it. Change
+      it when it clashes with a network the ground side already uses.
+    group: WiFi
+    category: System
+
   - name: WIFI_AP_WAIT
     type: Uint16
     default: 60
