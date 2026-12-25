@@ -28,8 +28,8 @@ flowchart TD
 | Boot ROM | in the chip, closed | | |
 | First-stage loader | `vooon/odin-fsbl`, fork of `sophgo/fsbl`. Open, including the DDR set-up | `package/odin-fsbl` | first part of `fip.bin` |
 | OpenSBI | upstream release 1.9 plus one patch in `patches/opensbi` | Buildroot's `opensbi` | "monitor" slot of `fip.bin` |
-| U-Boot | `vooon/odin-u-boot`, branch `odin-2026.10`: mainline 2026.10 plus three patches | Buildroot's `uboot` | "second loader" slot of `fip.bin` |
-| Kernel | `vooon/odin-linux`: Sophgo's 5.10 on the RISC-V boards, mainline 7.3 on the Cortex-A53 board | Buildroot's `linux` | `kernel.itb` in partitions 3 and 4 |
+| U-Boot | `vooon/odin-u-boot`, branch `odin-2026.10`: mainline 2026.10 plus our board support (three patches for the Duo, the Duo 256M pin table, the port to the SG2002's Cortex-A53, the console on UART2) | Buildroot's `uboot` | "second loader" slot of `fip.bin` |
+| Kernel | `vooon/odin-linux`: Sophgo's 5.10 on the RISC-V boards, mainline 7.3.11 on the Cortex-A53 board | Buildroot's `linux` | `kernel.itb` in partitions 3 and 4 |
 
 The names Sophgo's loader uses come from ARM Trusted Firmware: the boot
 ROM is BL1, the loader is BL2, the monitor slot is BL31, and U-Boot is
@@ -97,10 +97,13 @@ Sophgo's fork, which is version 0.9 from 2021.
 ## U-Boot
 
 Mainline 2026.10, configured from mainline's `milkv_duo_defconfig` plus
-the fragment `board/milkv_duo/u-boot/odin.config`. Before that we used
+the fragment `board/milkv_duo/u-boot/odin.config`; each board has its own
+fragment and environment in `board/<board>/u-boot/`. Before that we used
 Sophgo's 2021.10 tree (`odin-2021.10`).
 
-Our three patches, on branch `odin-2026.10` of the fork:
+The three patches for the Duo, on branch `odin-2026.10` of the fork (the
+branch has more since: the Duo 256M pin table and the Cortex-A53 port;
+the boards pin different commits of it):
 
 1. **Image header** for the first-stage loader, described above.
 2. **Pin functions.** The vendor kernel has no pinctrl driver and relies

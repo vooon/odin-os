@@ -9,7 +9,10 @@ scripts, small tools, one-off helpers.
   ubus.
 - **Shell** only for a wrapper that prepares the environment and then
   replaces itself with the real program (`exec`).
-- **C++** for daemons and anything long-running or time-critical.
+- **C++** for daemons that are time-critical or handle data. A daemon
+  that only supervises (waits for events, then starts, stops or
+  configures other programs) may be ucode: `odin-usbmode` and `odin-wifi`
+  are.
 
 No other interpreter is in the image: no Python, Lua or Perl.
 
@@ -37,7 +40,9 @@ already depend on it: procd's start-up scripts here are ucode programs
   share `odin.rc` (`/usr/share/ucode/odin/rc.uc`).
 
 Modules in the image: `fs`, `io`, `log`, `math`, `socket`, `struct`,
-`ubus`, `udebug`, `uloop`.
+`ubus`, `udebug`, `uloop`; where the image has Wi-Fi also `nl80211` and
+`rtnl`. Our own: `odin.rc`, and with the parameter store `odin.param` and
+the generated constants `odin.params.<name>`.
 
 ### Where modules are found
 
@@ -75,7 +80,8 @@ interactive use and not covered by this rule.
 ## Conventions
 
 - First line `#!/usr/bin/ucode`, then an SPDX licence line.
-- Scripts in the image go to `/etc/init.d` (services) or `/usr/bin`,
+- Scripts in the image go to `/etc/init.d` (services), `/usr/sbin`
+  (daemons) or `/usr/bin`,
   shared modules to `/usr/share/ucode/odin/`.
 - The root filesystem is read-only. Scripts added on a running board for
   development live on the data partition, their modules in
