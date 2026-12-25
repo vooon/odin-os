@@ -98,9 +98,11 @@ turns restarting off.
 | --- | --- | --- |
 | 10 | `boot` | Host name, loopback, sysctl, the data partition (grown on first boot, mounted, directories), clock, random seed |
 | 12 | `log` | `logd` |
+| 15 | `param` | `odin-paramd`, the parameter store: definitions from `/usr/share/odin/params.d`, values in `/data/etc/odin/params.json`, ubus object `odin.param` |
 | 40 | `usbgadget` | USB network and MTP |
 | 41 | `dhcp` | DHCP server for the USB network |
 | 50 | `dropbear` | SSH |
+| 62 | `wifi` | `odin-wifi`, the Wi-Fi manager: follows the `WIFI_*` parameters, drives wpad, runs the DHCP server or client. Only where the board has Wi-Fi |
 | 80 | `swupdate` | The updater |
 | 81 | `odin-agent` | Web page and API |
 | 99 | `slotgood` | Marks the running slot good if the system is healthy |

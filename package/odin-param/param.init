@@ -1,0 +1,21 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: Apache-2.0
+// rc: start=15 stop=85
+//
+// The parameter store. odin-paramd reads the definitions in
+// /usr/share/odin/params.d and keeps the values that differ from the
+// defaults in /data/etc/odin/params.json, which survives updates. It is
+// the only writer of that file; everything else asks it over ubus
+// (object "odin.param"; from ucode: import * as param from 'odin.param').
+//
+// It starts right after /data is there and before any service that has
+// parameters. Such a service calls param.wait() first.
+
+import { run, daemon } from 'odin.rc';
+
+run({
+	name: 'param',
+	instances: () => ({
+		main: daemon([ '/usr/sbin/odin-paramd', '-f', '/data/etc/odin/params.json' ]),
+	}),
+});
