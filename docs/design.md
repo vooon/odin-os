@@ -67,7 +67,7 @@ Only `data` is writable. Its layout:
 
 | Path | Contents |
 | --- | --- |
-| `/data/etc` | configuration that must survive updates; `/etc/dropbear` links to `/data/etc/dropbear` (SSH host keys); `/data/etc/odin/params.json` holds the parameter values that differ from their defaults |
+| `/data/etc` | configuration that must survive updates; `/etc/dropbear` links to `/data/etc/dropbear` (SSH host keys and `authorized_keys`); `/data/etc/odin/params.json` holds the parameter values that differ from their defaults |
 | `/data/var/lib` | state the system keeps for itself: random seed, time of the last run |
 | `/data/rec` | recordings; visible to a USB host over MTP, read-write |
 | `/data/log` | logs; visible over MTP, read-only |
@@ -89,16 +89,14 @@ environment is stored twice in its own partition, not as a file on FAT.
   upload into SWUpdate, which runs without a web server of its own.
 - Primary path: connect USB and open the board's web page. The USB port
   is a network device (NCM) plus MTP for recordings and logs; the board
-  hands the host an address with a one-client DHCP server. SSH on that
-  network is the console, and on that network only: the SSH server
-  listens on the USB address (`192.168.42.1`), so there is no SSH over
-  Wi-Fi and none while the port is in host mode. The board needs no
+  hands the host an address with a one-client DHCP server. SSH is the
+  console, on that network and on Wi-Fi; logins are by key only, with the
+  keys in `/data/etc/dropbear/authorized_keys`. The board needs no
   internet connection. A serial console exists for bring-up; where it is
   on each board is in [bootloader.md](bootloader.md).
 - The agent listens on every address, so the same web page and update API
-  are reachable over Wi-Fi where the board has it ("Wi-Fi" below). Read
-  from the source; an update over Wi-Fi through the page has not been
-  tried.
+  are reachable over Wi-Fi where the board has it ("Wi-Fi" below); an
+  update over Wi-Fi works.
 - A board's name is the first `compatible` string of its device tree
   (`milkv,duo`). An update file lists the boards it is for, and the
   updater refuses a file that does not list the board it runs on. The
@@ -118,8 +116,8 @@ environment is stored twice in its own partition, not as a file on FAT.
   slot. Installing is refused while the aircraft is armed.
 - No update in the air: the agent refuses an upload, and a reboot, while
   the small core reports "armed". A command reports the small-core status
-  for scripts and people. Access over SSH is not gated: it is a bench
-  tool.
+  for scripts and people. Access over SSH is not gated by that status:
+  it is a bench tool.
 - A "hold" flag disables automatic rollback for debugging a bad slot.
 - Time: the system clock is UTC. There is no battery-backed clock, so
   the time of the previous run is restored at boot from the data

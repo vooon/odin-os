@@ -93,8 +93,8 @@ connection drops, and the port comes back as a device by itself.
 
 In host mode this board's connector does not supply power, so a module on
 it needs its own 3.3 V, with a capacitor close to its supply pins. And
-the only ways in are then the serial console and Wi-Fi: the SSH server
-listens on the USB network's address only.
+the only ways in are then the serial console and Wi-Fi (SSH and the web
+page answer there too).
 
 ## Kernel
 

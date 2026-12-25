@@ -57,7 +57,7 @@ import { run, daemon } from 'odin.rc';
 run({
 	name: 'dropbear',
 	instances: () => ({
-		main: daemon([ '/usr/sbin/dropbear', '-F', '-R', '-B', '-p', '192.168.42.1:22' ]),
+		main: daemon([ '/usr/sbin/dropbear', '-F', '-R', '-s', '-D', '/etc/dropbear', '-p', '22' ]),
 	}),
 });
 ```
@@ -102,7 +102,7 @@ turns restarting off.
 | 40 | `usbgadget` | USB network and MTP |
 | 41 | `dhcp` | DHCP server for the USB network |
 | 45 | `usbmode` | `odin-usbmode`: the USB port as device or host; stops and starts `usbgadget` and `dhcp` with the role. Ends with a warning where the kernel has no role switch |
-| 50 | `dropbear` | SSH, on the USB network's address |
+| 50 | `dropbear` | SSH on every network, logins by key only; the keys are `/data/etc/dropbear/authorized_keys` |
 | 60 | `wpad` | hostapd and wpa_supplicant, two instances of one program, idle until the manager gives them an interface. Only on `milkv_duo_256m_a53` |
 | 62 | `wifi` | `odin-wifi`, the Wi-Fi manager: follows the `WIFI_*` parameters, drives wpad, runs the DHCP server or client. Only on `milkv_duo_256m_a53` |
 | 80 | `swupdate` | The updater |
