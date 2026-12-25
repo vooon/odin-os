@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths-ignore: ['docs/**', '*.md', 'container/**', '.github/workflows/container.yml']
   pull_request:
+    # A change of documents alone builds no image.
+    paths-ignore: ['docs/**', '*.md']
   workflow_dispatch:
 
 permissions:

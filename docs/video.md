@@ -28,10 +28,12 @@ flowchart LR
 | Libraries | `sophgo-mpi` | `sophgo/cvi_mpi`, `sophgo/isp`, `sophgo/SensorSupportList` | `/usr/lib` |
 | Sensor tuning file | `sophgo-mpi`, option `BR2_PACKAGE_SOPHGO_MPI_TUNING` | one file from `milkv-duo/duo-buildroot-sdk` | `/usr/share/sophgo-mpi/` |
 | RTSP server | `sophgo-rtsp` | `sophgo/cvi_rtsp`, on Buildroot's `live555` | `/usr/lib` |
+| NPU runtime | `sophgo-cviruntime` | `sophgo/cviruntime`, `cvikernel`, `cvibuilder`, `flatbuffers` | `/usr/lib` (`libcviruntime`, `libcvikernel`), headers and `cviruntime.pc` for the build, optionally `/usr/bin/npu_test` |
 | Tuning daemon | `sophgo-isp-tool` | `sophgo/isp` (same download as the libraries) | `/usr/bin/isp_tool_daemon`, `/usr/bin/isp-tool`, `/usr/share/isp-tool/` |
 
-All sources are fetched at pinned commits of the `sg200x-dev` branches,
-with checksums. `sophgo-mpi` lays the three repositories out the way
+Sophgo's sources are fetched at pinned commits of their `sg200x-dev`
+branches, our fork of the modules at a commit of its `odin-7.3` branch,
+all with checksums. `sophgo-mpi` lays the three repositories out the way
 Sophgo's manifest does (`sophgo/sophpi`, `scripts/subtree.xml`): `isp` at
 `modules/isp`, `SensorSupportList` at `component/isp`.
 
@@ -49,7 +51,7 @@ libraries.
 
 ## On mainline Linux
 
-The Cortex-A53 board runs mainline Linux 7.3, which has none of what the
+The Cortex-A53 board runs mainline Linux 7.3.11, which has none of what the
 modules took from the vendor kernel. With
 `BR2_PACKAGE_SOPHGO_OSDRV_MAINLINE` they are built from our fork,
 `vooon/odin-osdrv`, branch `odin-7.3`. Tested on the Duo 256M from the
@@ -72,8 +74,8 @@ same as on 5.10.
   `CVI_VENC_SendFrame`); bound to the scaler it times out, on 5.10 as
   well.
 - The NPU needs only `/dev/cvi-tpu0` and `/dev/ion` from the kernel.
-  Sophgo's runtime (`sophgo/cviruntime` and its `cvikernel`) is open
-  source and is the package `sophgo-cviruntime`: the two libraries, the
+  Sophgo's runtime (`sophgo/cviruntime` and its `cvikernel`) has its
+  source published, without a licence file, and is the package `sophgo-cviruntime`: the two libraries, the
   headers and `cviruntime.pc` for programs built here, and with
   `BR2_PACKAGE_SOPHGO_CVIRUNTIME_TEST` the program `npu_test MODEL [N]`,
   which runs a model on a fixed input and prints the time per run and a
@@ -81,10 +83,10 @@ same as on 5.10.
   the four CMake projects would for the cv181x chips, with Sophgo's 2020
   copy of flatbuffers for the model file's schema, and carries one fix
   for musl. Models are not packaged.
-- Measured with a build made by hand from the same commits: a face
-  detector (768x432 input) takes about 10 ms per inference and gives the
-  same output on both kernels. The package builds; it has not been run
-  on the board yet.
+- Measured: a face detector (768x432 input) takes about 10 ms per
+  inference. A build made by hand from the same commits gave the same
+  output on 5.10 and 7.3.7; the packaged `npu_test` on 7.3.11 takes
+  9.69 ms, with identical outputs on every run.
 
 ## What is closed
 
@@ -106,8 +108,8 @@ templates for replacing exposure, white balance and focus
 framework (`libisp`), capture, scaler, encoder interface, sensor drivers
 and all kernel modules.
 
-Neither `sophgo/ramdisk` nor the library repositories carry a licence
-file; the packages are marked as not redistributable and nothing from
+Neither `sophgo/ramdisk`, the library repositories nor the NPU runtime's
+repositories carry a licence file; the packages are marked as not redistributable and nothing from
 them is stored in this tree.
 
 ## Sensor tuning

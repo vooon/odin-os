@@ -46,15 +46,20 @@ The script applies `<board>_defconfig` and runs Buildroot with
 `O=output/<board>`. CI calls the same script.
 
 The published image is `ghcr.io/vooon/odin-os-builder`. Toolchains are in
-`/opt/toolchains`; `ODIN_TOOLCHAIN_LINUX` and `ODIN_TOOLCHAIN_ELF` point at
-them.
+`/opt/toolchains`: `riscv64-linux-musl-gcc16` and `aarch64-linux-musl-gcc16`
+(Bootlin's GCC 16.2) build everything; `ODIN_TOOLCHAIN_LINUX` and
+`ODIN_TOOLCHAIN_ELF` point at the vendor's RISC-V toolchains, kept for the
+small core and vendor binaries.
 
 To build a component from a local clone, set `<PKG>_OVERRIDE_SRCDIR` in
-`local.mk` (not tracked) and pass `BR2_PACKAGE_OVERRIDE_FILE` to it.
+`output/<board>/local.mk` (not tracked). `build.sh` mounts the sibling
+clones `odin-linux`, `odin-u-boot`, `odin-fsbl` and `odin-freertos` at
+`/src/<name>`; other clones are not mounted.
 
 ## Rules
 
-- Kernel, U-Boot, loader and FreeRTOS changes go into their fork
+- Changes to the kernel, video modules, U-Boot, loader, FreeRTOS, wpad,
+  the Wi-Fi driver, ubox and the parameter store go into their own
   repositories (see `docs/design.md`, "Sources"), not into patches here.
   Packages here pin a commit of the fork.
 - Do not fork or patch Buildroot itself; override in `package/`.
@@ -69,6 +74,10 @@ To build a component from a local clone, set `<PKG>_OVERRIDE_SRCDIR` in
   image. Give a new daemon's resident memory and a kernel module's size in
   the pull request. Build optional drivers as modules and load them on
   demand; do not start a service that is not needed yet.
+- C++ is C++26, with no cap: every board configuration builds with our own
+  GCC 16 toolchain, so write to the newest standard and use what the
+  language offers. Do not hold code to an older standard for the sake of
+  some other compiler.
 - The update path must stay independent of the flight stack: nothing in the
   updater may depend on the controller or on the message schema.
 - Never write to a board's flash, and do not rewrite an SD card, without the

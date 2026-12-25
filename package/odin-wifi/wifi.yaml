@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: Apache-2.0
+# Parameters of the Wi-Fi manager, /usr/sbin/odin-wifi.
+version: 1
+owner: odin-wifi
+parameters:
+  - name: WIFI_MODE
+    type: Uint8
+    default: 0
+    shortDesc: Wi-Fi mode
+    longDesc: >-
+      What the Wi-Fi interface does. In "station, else access point" the
+      board opens its own access point when it has not joined one of the
+      stored networks within WIFI_AP_WAIT seconds, and keeps it until the
+      mode is set again or the board restarts.
+    group: WiFi
+    category: System
+    values:
+      - {value: 0, description: "Off"}
+      - {value: 1, description: Access point}
+      - {value: 2, description: Station}
+      - {value: 3, description: "Station, else access point"}
+
+  - name: WIFI_BAND
+    type: Uint8
+    default: 1
+    shortDesc: Bands a station may use
+    longDesc: >-
+      Limits which networks the station joins. The default is 2.4 GHz only
+      because joining a 5 GHz network freezes the Duo 256M bench board at
+      present.
+    group: WiFi
+    category: System
+    values:
+      - {value: 0, description: Any}
+      - {value: 1, description: 2.4 GHz only}
+      - {value: 2, description: 5 GHz only}
+
+  - name: WIFI_TXPWR
+    type: Int8
+    default: -1
+    min: -1
+    max: 30
+    units: dBm
+    shortDesc: Transmit power limit
+    longDesc: >-
+      Upper limit of the transmit power, for both roles. -1 leaves it to
+      the driver. The driver refuses a value it cannot do; the limit is then
+      left as it was. Applied at once, without restarting the link.
+    group: WiFi
+    category: System
+
+  # The board's own access point.
+  - name: WIFI_AP_SSID
+    type: String
+    default: odin
+    maxLength: 32
+    shortDesc: Access point network name
+    group: WiFi
+    category: System
+  - name: WIFI_AP_PASS
+    type: String
+    default: ""
+    maxLength: 63
+    secret: true
+    shortDesc: Access point passphrase
+    longDesc: 8 to 63 characters. The access point is not started without one.
+    group: WiFi
+    category: System
+  - name: WIFI_AP_CHAN
+    type: Uint8
+    default: 6
+    min: 1
+    max: 177
+    shortDesc: Access point channel
+    longDesc: 1 to 14 is the 2.4 GHz band, 36 and above the 5 GHz band.
+    group: WiFi
+    category: System
+  - name: WIFI_AP_ADDR
+    type: String
+    default: "192.168.4.1"
+    maxLength: 15
+    shortDesc: Access point address
+    longDesc: >-
+      IPv4 address of the board on its own access point. The network is
+      the /24 around it; clients get addresses .100 to .149 of it. Change
+      it when it clashes with a network the ground side already uses.
+    group: WiFi
+    category: System
+
+  - name: WIFI_AP_WAIT
+    type: Uint16
+    default: 60
+    min: 5
+    max: 600
+    units: s
+    shortDesc: Wait before falling back to the access point
+    longDesc: >-
+      In the mode "station, else access point": how long to try the stored
+      networks before the board opens its own access point.
+    group: WiFi
+    category: System
+
+  # Networks to join; the first is preferred.
+  - name: WIFI_STA0_SSID
+    type: String
+    default: ""
+    maxLength: 32
+    shortDesc: First network to join
+    group: WiFi
+    category: System
+  - name: WIFI_STA0_PASS
+    type: String
+    default: ""
+    maxLength: 63
+    secret: true
+    shortDesc: Passphrase of the first network
+    longDesc: Empty for an open network.
+    group: WiFi
+    category: System
+  - name: WIFI_STA1_SSID
+    type: String
+    default: ""
+    maxLength: 32
+    shortDesc: Fallback network to join
+    longDesc: Used when the first network is not in reach. Empty means none.
+    group: WiFi
+    category: System
+  - name: WIFI_STA1_PASS
+    type: String
+    default: ""
+    maxLength: 63
+    secret: true
+    shortDesc: Passphrase of the fallback network
+    group: WiFi
+    category: System

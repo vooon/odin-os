@@ -1,0 +1,18 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: Apache-2.0
+// rc: start=62 stop=28
+//
+// The Wi-Fi manager. It follows the WIFI_* parameters: access point,
+// station, or station with the access point as fallback; see
+// /usr/sbin/odin-wifi. With WIFI_MODE off (the default) it only waits.
+//
+// It needs the parameter store (param, 15) and wpad (60) before it.
+
+import { run, daemon } from 'odin.rc';
+
+run({
+	name: 'wifi',
+	instances: () => ({
+		main: daemon([ '/usr/sbin/odin-wifi' ]),
+	}),
+});
