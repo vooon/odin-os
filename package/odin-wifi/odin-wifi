@@ -15,7 +15,10 @@
 // - station, else AP:   station first; if it has not joined a network
 //                       after WIFI_AP_WAIT seconds, the access point.
 //
-// A change of any WIFI_* parameter is applied about a second later. The
+// WIFI_TXPWR limits the transmit power in either role and is applied
+// without restarting the link.
+//
+// A change of any other WIFI_* parameter is applied about a second later. The
 // interface comes and goes with the USB port's role (the module is there
 // only in host mode); the manager waits for it and starts over when it
 // returns.
@@ -29,6 +32,7 @@
 import * as fs from 'fs';
 import * as ubus from 'ubus';
 import * as uloop from 'uloop';
+import * as nl80211 from 'nl80211';
 import * as param from 'odin.param';
 import {
 	WIFI_MODE_OFF, WIFI_MODE_ACCESS_POINT, WIFI_MODE_STATION,
@@ -89,6 +93,34 @@ function later(name, ms, fn) {
 function cancel(name) {
 	timers[name]?.cancel();
 	delete timers[name];
+}
+
+// --- transmit power -------------------------------------------------------
+
+// enum nl80211_tx_power_setting; the ucode module does not export it.
+const TX_POWER_AUTOMATIC = 0;
+const TX_POWER_LIMITED = 1;
+
+// The limit is a property of the radio, not of the interface: the driver
+// refuses a request addressed to the interface.
+function txpower_apply(dbm) {
+	let c = nl80211.const;
+	let info = nl80211.request(c.NL80211_CMD_GET_INTERFACE, 0, { dev: IFACE });
+	if (!info)
+		return;
+	let msg = { wiphy: info.wiphy, wiphy_tx_power_setting: TX_POWER_AUTOMATIC };
+	if (dbm >= 0) {
+		msg.wiphy_tx_power_setting = TX_POWER_LIMITED;
+		msg.wiphy_tx_power_level = dbm * 100;   // in mBm
+	}
+	let reply = nl80211.request(c.NL80211_CMD_SET_WIPHY, 0, msg);
+	if (reply === false || reply == null)
+		log(`transmit power ${dbm} dBm refused: ${nl80211.error()}`);
+}
+
+function txpower_now() {
+	let info = nl80211.request(nl80211.const.NL80211_CMD_GET_INTERFACE, 0, { dev: IFACE });
+	return info?.wiphy_tx_power_level != null ? info.wiphy_tx_power_level / 100 : null;
 }
 
 // --- DHCP child -----------------------------------------------------------
@@ -254,6 +286,7 @@ function start(what, cfg) {
 	}
 	state = what;
 	note = '';
+	txpower_apply(cfg.TXPWR);
 	log(what == 'ap' ? `access point "${cfg.AP_SSID}" on channel ${cfg.AP_CHAN}` : 'station started');
 	return true;
 }
@@ -325,6 +358,8 @@ function status() {
 		s.fallback = fallback;
 	if (state == 'station')
 		s.connected = station_connected();
+	if (state == 'station' || state == 'ap')
+		s.txpower_dbm = txpower_now();
 	return s;
 }
 
@@ -349,7 +384,15 @@ conn.publish('odin.wifi', {
 
 // Several parameters usually change together (name and passphrase): apply
 // once, a second after the last change.
-let listener = param.listen('WIFI_*', () => later('apply', 1000, apply));
+// A change of the power limit alone does not restart the link.
+let restart_pending = false;
+let listener = param.listen('WIFI_*', function(name, value) {
+	if (name != 'WIFI_TXPWR')
+		restart_pending = true;
+	else if (!restart_pending && (state == 'station' || state == 'ap'))
+		return txpower_apply(value);
+	later('apply', 1000, () => { restart_pending = false; apply(); });
+});
 if (!listener)
 	log(`cannot listen for changes: ${param.error()}`);
 

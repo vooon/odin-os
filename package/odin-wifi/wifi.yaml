@@ -35,6 +35,20 @@ parameters:
       - {value: 1, description: 2.4 GHz only}
       - {value: 2, description: 5 GHz only}
 
+  - name: WIFI_TXPWR
+    type: Int8
+    default: -1
+    min: -1
+    max: 30
+    units: dBm
+    shortDesc: Transmit power limit
+    longDesc: >-
+      Upper limit of the transmit power, for both roles. -1 leaves it to
+      the driver. The driver refuses a value it cannot do; the limit is then
+      left as it was. Applied at once, without restarting the link.
+    group: WiFi
+    category: System
+
   # The board's own access point.
   - name: WIFI_AP_SSID
     type: String
