@@ -98,11 +98,13 @@ turns restarting off.
 | --- | --- | --- |
 | 10 | `boot` | Host name, loopback, sysctl, the data partition (grown on first boot, mounted, directories), clock, random seed |
 | 12 | `log` | `logd` |
-| 15 | `param` | `odin-paramd`, the parameter store: definitions from `/usr/share/odin/params.d`, values in `/data/etc/odin/params.json`, ubus object `odin.param` |
+| 15 | `param` | `odin-paramd`, the parameter store: definitions from `/usr/share/odin/params.d`, values in `/data/etc/odin/params.json`, ubus object `odin.param`. Only on `milkv_duo_256m_a53` |
 | 40 | `usbgadget` | USB network and MTP |
 | 41 | `dhcp` | DHCP server for the USB network |
-| 50 | `dropbear` | SSH |
-| 62 | `wifi` | `odin-wifi`, the Wi-Fi manager: follows the `WIFI_*` parameters, drives wpad, runs the DHCP server or client. Only where the board has Wi-Fi |
+| 45 | `usbmode` | `odin-usbmode`: the USB port as device or host; stops and starts `usbgadget` and `dhcp` with the role. Ends with a warning where the kernel has no role switch |
+| 50 | `dropbear` | SSH, on the USB network's address |
+| 60 | `wpad` | hostapd and wpa_supplicant, two instances of one program, idle until the manager gives them an interface. Only on `milkv_duo_256m_a53` |
+| 62 | `wifi` | `odin-wifi`, the Wi-Fi manager: follows the `WIFI_*` parameters, drives wpad, runs the DHCP server or client. Only on `milkv_duo_256m_a53` |
 | 80 | `swupdate` | The updater |
 | 81 | `odin-agent` | Web page and API |
 | 99 | `slotgood` | Marks the running slot good if the system is healthy |
@@ -117,4 +119,7 @@ logread                           # the log; logread -f follows it
 
 To add a service, put a script into the root overlay
 (`board/common/rootfs-overlay/etc/init.d/`), or install it from a package,
-with a `// rc:` line and the executable bit set.
+with a `// rc:` line and the executable bit set. A service that has
+parameters installs their definitions from its package with
+`$(call odin-param-definitions,<yaml>,<name>)` and calls `param.wait()`
+before it reads them (`docs/design.md`, "Parameters").

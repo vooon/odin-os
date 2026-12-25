@@ -22,7 +22,7 @@ cores that matter here:
   flight.
 
 Storage is one SD card. There is one USB port: device mode by default,
-host mode for a USB Wi-Fi module.
+host mode for a USB Wi-Fi module ([usb.md](usb.md)).
 
 ## Boot chain
 
@@ -59,16 +59,15 @@ The layout is `board/common/genimage.cfg`; the boot script and the update
 description use the same partition numbers.
 
 The root filesystem is EROFS compressed with LZ4HC: LZ4 is the one
-algorithm EROFS has in the 5.10 kernel, and unpacking it costs almost
-nothing. The boot command does not name the filesystem type, so the
-kernel recognises it; SquashFS stays in the kernel so that a slot written
-by an older image still starts.
+algorithm EROFS has in the 5.10 kernel of the RISC-V boards, and unpacking
+it costs almost nothing; the 7.3 kernel keeps it by choice. The boot
+command does not name the filesystem type, so the kernel recognises it.
 
 Only `data` is writable. Its layout:
 
 | Path | Contents |
 | --- | --- |
-| `/data/etc` | configuration that must survive updates; `/etc/dropbear` links to `/data/etc/dropbear` (SSH host keys) |
+| `/data/etc` | configuration that must survive updates; `/etc/dropbear` links to `/data/etc/dropbear` (SSH host keys); `/data/etc/odin/params.json` holds the parameter values that differ from their defaults |
 | `/data/var/lib` | state the system keeps for itself: random seed, time of the last run |
 | `/data/rec` | recordings; visible to a USB host over MTP, read-write |
 | `/data/log` | logs; visible over MTP, read-only |
@@ -91,11 +90,15 @@ environment is stored twice in its own partition, not as a file on FAT.
 - Primary path: connect USB and open the board's web page. The USB port
   is a network device (NCM) plus MTP for recordings and logs; the board
   hands the host an address with a one-client DHCP server. SSH on that
-  network is the console. The board needs no internet connection. A
-  serial console exists for bring-up; where it is on each board is in
-  [bootloader.md](bootloader.md).
-- The same web page is meant to be reachable over Wi-Fi when the board is
-  on a network (no Wi-Fi yet).
+  network is the console, and on that network only: the SSH server
+  listens on the USB address (`192.168.42.1`), so there is no SSH over
+  Wi-Fi and none while the port is in host mode. The board needs no
+  internet connection. A serial console exists for bring-up; where it is
+  on each board is in [bootloader.md](bootloader.md).
+- The agent listens on every address, so the same web page and update API
+  are reachable over Wi-Fi where the board has it ("Wi-Fi" below). Read
+  from the source; an update over Wi-Fi through the page has not been
+  tried.
 - A board's name is the first `compatible` string of its device tree
   (`milkv,duo`). An update file lists the boards it is for, and the
   updater refuses a file that does not list the board it runs on. The
@@ -134,6 +137,67 @@ Init is OpenWrt's procd, with ubus as the message bus and logd for the
 log. Every daemon is a supervised instance, and a start-up script is a
 small ucode program. The boot sequence, the script interface and the list
 of services are in [init.md](init.md).
+
+## Parameters
+
+Settings of OS services and, later, of the flight firmware are kept in one
+parameter store, [odin-param](https://github.com/vooon/odin-param): each
+parameter is defined once in a YAML file, in a superset of MAVLink's
+parameter metadata format.
+
+- A package that has parameters installs its definitions with
+  `$(call odin-param-definitions,<yaml>,<name>)`; the build compiles them
+  (host Python) into `/usr/share/odin/params.d/<name>.json` and a ucode
+  module of constants, `odin.params.<name>`.
+- `odin-paramd` is the only writer of the values. It keeps those that
+  differ from the defaults in `/data/etc/odin/params.json` and offers the
+  ubus object `odin.param` (`list`, `get`, `set`, `reset`); every change is
+  a ubus event, which is how a service follows its parameters.
+- Scripts use the ucode module `odin.param`, a client of the service.
+  C++ programs link `libodin-param`.
+
+The package pins release 0.1.0. The command-line client `param` came with
+0.2.0 and is not in the image yet. On `milkv_duo_256m_a53` only, like the
+Wi-Fi it was added for.
+
+## USB port role
+
+The port is a device (network and MTP) or a host (for a Wi-Fi module), not
+both. `odin-usbmode` decides by one rule: with a cable to a computer the
+port is a device, without one it becomes a host. How it sees the cable,
+what a switch does, the kernel side and what is tested are in
+[usb.md](usb.md).
+
+## Wi-Fi
+
+On `milkv_duo_256m_a53`, with a Realtek RTL8733BU or RTL8731BU module on
+the USB port in host mode. Three parts:
+
+| Part | What it is |
+| --- | --- |
+| `rtl8733bu` | the out-of-tree driver from `vooon/odin-realtek-wlan`, module `8733bu` with the firmware built in. Not loaded at start-up; the manager loads and unloads it (about 3 MB while loaded) |
+| `odin-wpad` | OpenWrt's hostapd and wpa_supplicant as one program (service `wpad`), WPA2 and WPA3 personal on mbedTLS, driven over ubus |
+| `odin-wifi` | the manager (service `wifi`), a ucode daemon that follows the `WIFI_*` parameters and events, adds and removes the interface in wpad, and runs the DHCP server or client. ubus object `odin.wifi`, method `status` |
+
+`WIFI_MODE` chooses: off (the default), access point, station, or station
+with the access point as a fallback after `WIFI_AP_WAIT` seconds without a
+network.
+
+- Access point: address `WIFI_AP_ADDR` (default 192.168.4.1/24), clients
+  get .100 to .149 and no router or name server, WPA2 with
+  `WIFI_AP_PASS`; it does not start without a passphrase.
+- Station: two stored networks; the address comes from the network's
+  DHCP server.
+- `WIFI_BAND` defaults to 2.4 GHz only and `WIFI_TXPWR` limits the
+  transmit power.
+
+Tested on the Duo 256M bench board: joining a WPA2 network on 2.4 GHz, the
+access point seen and joined by a computer, and ten rounds of station,
+access point and off without a fault. Freezes of the board at a join,
+seen at first, were a dip of the module's supply on the bench wiring and
+went away with a capacitor at the module; a board design needs local
+decoupling there. Not tested: 5 GHz since that fix, sustained traffic, a
+regulatory domain (none is set).
 
 ## Contract with the firmware
 
@@ -184,19 +248,27 @@ Linux keeps running.
 
 | Component | Repository | Branch |
 | --- | --- | --- |
-| Kernel | `vooon/odin-linux` (fork of `sophgo/linux_5.10`) | `odin-5.10` for the RISC-V boards; `odin-7.3`, mainline 7.3 plus our device trees, for the Cortex-A53 board |
+| Kernel | `vooon/odin-linux` (fork of `sophgo/linux_5.10`) | `odin-5.10` for the RISC-V boards; `odin-7.3`, mainline 7.3.11 plus board support and fixes of the USB controller driver, for the Cortex-A53 board |
 | Video modules | `vooon/odin-osdrv` (fork of `sophgo/osdrv`) | `odin-7.3`, the port to mainline, for the Cortex-A53 board; the RISC-V boards build Sophgo's repository directly |
 | U-Boot | `vooon/odin-u-boot`: mainline U-Boot plus our board support | `odin-2026.10` (`odin-2021.10` is the retired vendor line) |
 | First-stage loader | `vooon/odin-fsbl` (fork of `sophgo/fsbl`) | `odin-dev` |
-| FreeRTOS support | `vooon/odin-freertos` (fork of `sophgo/freertos`) | `odin-dev` |
+| FreeRTOS support | `vooon/odin-freertos` (fork of `sophgo/freertos`) | `odin-dev`; no package builds it yet |
+| Wi-Fi daemons | `vooon/odin-wpad`: OpenWrt's hostapd package as a patched source tree | `odin-dev` |
+| Wi-Fi driver | `vooon/odin-realtek-wlan` (fork of `OpenIPC/realtek-wlan`) | `odin-dev-rtl8733bu` |
+| Parameter store | `vooon/odin-param` | release tags |
+| ubox | `vooon/ubox` (fork of OpenWrt's) | pinned commit |
 | Buildroot | upstream release, submodule | |
 
 In the forks of Sophgo's repositories `sg200x-dev` mirrors Sophgo's
 releases unchanged; the U-Boot branch is based on a mainline release tag.
 Other
 vendor components are fetched from Sophgo's repositories at pinned commits
-without a fork. Sophgo's repositories contain no Milk-V Duo board files;
-device trees and memory maps for those boards live in `board/` here.
+without a fork. procd, ucode, udebug and libnl-tiny are fetched from
+OpenWrt's repositories at the commits OpenWrt 25.12.7 builds; libubox and
+ubus are Buildroot's packages, patched forward to the same release in
+`patches/`. Sophgo's repositories contain no Milk-V Duo board files;
+device trees and memory maps for those boards live in `board/` here,
+except for the Cortex-A53 board, whose device tree is in the kernel fork.
 
 Linux, the bootloaders and userspace are built with a mainline toolchain
 (Bootlin's GCC 16 with musl), userspace for the T-Head instruction
@@ -233,12 +305,15 @@ closed parts, memory and usage are described in [video.md](video.md).
 | Kernel from `odin-linux`, root filesystem, SD image generation | works on the Milk-V Duo |
 | A/B slots in U-Boot: slot choice, attempt counters | works; fallback from a slot that does not come up was tested with the earlier vendor U-Boot, not again since the move to mainline |
 | USB gadget: network + MTP, SSH | network and SSH work; MTP enumerates, not load-tested |
+| USB port as device or host | works on the Duo 256M, switched by hand; no board has cable detection yet |
+| Wi-Fi: driver, wpad, manager | station and access point work on the Duo 256M on 2.4 GHz; see "Wi-Fi" for what is not tested |
+| Parameter store | service, ucode client and the Wi-Fi manager as its first user work on the Duo 256M |
 | SWUpdate fed by `odin-agent`: upload, A/B switch, reboot on request, refusal of another board's file | works |
 | Refusal while armed | works against a stand-in; the real core status does not exist yet |
 | procd as init with ucode start-up scripts | works on the Milk-V Duo |
 | Video: sensor, ISP, scaler, H.264 encoder | works on the Milk-V Duo from a test program (1080p in, 720p out, 30 fps); not integrated |
 | Milk-V Duo 256M (SG2002), RISC-V mode | boots to SSH and the agent with the same image layout; pin functions set by U-Boot; camera to H.265 over RTSP works through the tuning daemon (1080p30, GC2083); updates and the header's interfaces not tried yet |
-| Milk-V Duo 256M (SG2002), Cortex-A53 mode | chosen as the target. Board `milkv_duo_256m_a53` boots to SSH, the agent and SWUpdate: loader built for ARM, Sophgo's binary ARM Trusted Firmware, our ARM port of mainline U-Boot, mainline Linux 7.3 with the device tree in the kernel fork, musl. Video works with the vendor modules ported to 7.3: camera to H.265 and H.264 over RTSP (1080p30, GC2083), JPEG and MJPEG from a test program. The NPU runs a face detector through Sophgo's open runtime, built outside this tree and not packaged yet. Updates through the agent work in both directions between the slots. The console is UART2 on header pins 6 and 7, because UART0 is kept for the control receiver; from Linux, UART0 (CRSF at 1562500 baud) and SPI2 (an inertial sensor and a barometer) were read on the header as a wiring test, both meant for the real-time core later. The small-core mailbox is not in its kernel configuration yet. Known fault: U-Boot passes the full 256 MB to Linux, including the 2 MB set aside for the small core's firmware; to fix before that core is started. Its update files carry the board name `milkv,duo256m-a53`, so the two modes do not accept each other's updates |
+| Milk-V Duo 256M (SG2002), Cortex-A53 mode | chosen as the target. Board `milkv_duo_256m_a53` boots to SSH, the agent and SWUpdate: loader built for ARM, Sophgo's binary ARM Trusted Firmware, our ARM port of mainline U-Boot, mainline Linux 7.3.11 with the device tree in the kernel fork, musl. Video works with the vendor modules ported to 7.3: camera to H.265 and H.264 over RTSP (1080p30, GC2083), JPEG and MJPEG from a test program. The NPU runs a face detector through Sophgo's runtime; the runtime is the package `sophgo-cviruntime`, whose test program gives 9.69 ms per inference on the board. Updates through the agent work in both directions between the slots. The console is UART2 on header pins 6 and 7, because UART0 is kept for the control receiver; from Linux, UART0 (CRSF at 1562500 baud) and SPI2 (an inertial sensor and a barometer) were read on the header as a wiring test, both meant for the real-time core later. The small-core mailbox is not in its kernel configuration yet. The kernel's device tree keeps the 2 MB set aside for the small core's firmware out of Linux's memory. Known fault: U-Boot itself still counts that region as its own memory and relocates into it; to fix before that core is started. Its update files carry the board name `milkv,duo256m-a53`, so the two modes do not accept each other's updates |
 | Health check, small-core start | not started |
 
 How the boot binary is built and what our patches are is in
