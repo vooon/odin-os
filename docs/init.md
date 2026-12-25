@@ -57,7 +57,7 @@ import { run, daemon } from 'odin.rc';
 run({
 	name: 'dropbear',
 	instances: () => ({
-		main: daemon([ '/usr/sbin/dropbear', '-F', '-R', '-B', '-p', '192.168.42.1:22' ]),
+		main: daemon([ '/usr/sbin/dropbear', '-F', '-R', '-s', '-D', '/etc/dropbear', '-p', '22' ]),
 	}),
 });
 ```
@@ -100,7 +100,7 @@ turns restarting off.
 | 12 | `log` | `logd` |
 | 40 | `usbgadget` | USB network and MTP |
 | 41 | `dhcp` | DHCP server for the USB network |
-| 50 | `dropbear` | SSH |
+| 50 | `dropbear` | SSH on every network, logins by key only; the keys are `/data/etc/dropbear/authorized_keys` |
 | 80 | `swupdate` | The updater |
 | 81 | `odin-agent` | Web page and API |
 | 99 | `slotgood` | Marks the running slot good if the system is healthy |

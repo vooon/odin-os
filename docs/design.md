@@ -68,7 +68,7 @@ Only `data` is writable. Its layout:
 
 | Path | Contents |
 | --- | --- |
-| `/data/etc` | configuration that must survive updates; `/etc/dropbear` links to `/data/etc/dropbear` (SSH host keys) |
+| `/data/etc` | configuration that must survive updates; `/etc/dropbear` links to `/data/etc/dropbear` (SSH host keys and `authorized_keys`) |
 | `/data/var/lib` | state the system keeps for itself: random seed, time of the last run |
 | `/data/rec` | recordings; visible to a USB host over MTP, read-write |
 | `/data/log` | logs; visible over MTP, read-only |
@@ -90,8 +90,9 @@ environment is stored twice in its own partition, not as a file on FAT.
   upload into SWUpdate, which runs without a web server of its own.
 - Primary path: connect USB and open the board's web page. The USB port
   is a network device (NCM) plus MTP for recordings and logs; the board
-  hands the host an address with a one-client DHCP server. SSH on that
-  network is the console. The board needs no internet connection. A
+  hands the host an address with a one-client DHCP server. SSH is the
+  console, on that network and on Wi-Fi; logins are by key only, with the
+  keys in `/data/etc/dropbear/authorized_keys`. The board needs no internet connection. A
   serial console exists for bring-up; where it is on each board is in
   [bootloader.md](bootloader.md).
 - The same web page is meant to be reachable over Wi-Fi when the board is
@@ -115,8 +116,8 @@ environment is stored twice in its own partition, not as a file on FAT.
   slot. Installing is refused while the aircraft is armed.
 - No update in the air: the agent refuses an upload, and a reboot, while
   the small core reports "armed". A command reports the small-core status
-  for scripts and people. Access over SSH is not gated: it is a bench
-  tool.
+  for scripts and people. Access over SSH is not gated by that status:
+  it is a bench tool.
 - A "hold" flag disables automatic rollback for debugging a bad slot.
 - Time: the system clock is UTC. There is no battery-backed clock, so
   the time of the previous run is restored at boot from the data

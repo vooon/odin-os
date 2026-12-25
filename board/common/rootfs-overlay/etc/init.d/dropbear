@@ -2,15 +2,24 @@
 // SPDX-License-Identifier: Apache-2.0
 // rc: start=50 stop=50
 //
-// SSH is the console and debug access. It listens only on the USB network.
-// Root has no password yet, hence -B. Host keys live on the data partition:
-// /etc/dropbear links to /data/etc/dropbear; -R makes them on first use.
+// SSH is the console and debug access. It listens on every network the
+// board has: the USB network and, when it is up, Wi-Fi.
+//
+// Logins are by key only (-s): root has no password, so a password login
+// would be an open door on a wireless network. The keys are the usual
+// authorized_keys file, kept on the data partition beside the host keys:
+//
+//   /data/etc/dropbear/authorized_keys
+//
+// /etc/dropbear links to /data/etc/dropbear; -D points dropbear at that
+// directory for the keys, -R makes the host keys on first use. Without the
+// file nobody can log in over SSH; the serial console needs no key.
 
 import { run, daemon } from 'odin.rc';
 
 run({
 	name: 'dropbear',
 	instances: () => ({
-		main: daemon([ '/usr/sbin/dropbear', '-F', '-R', '-B', '-p', '192.168.42.1:22' ]),
+		main: daemon([ '/usr/sbin/dropbear', '-F', '-R', '-s', '-D', '/etc/dropbear', '-p', '22' ]),
 	}),
 });
