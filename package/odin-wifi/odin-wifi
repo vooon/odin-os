@@ -1,0 +1,363 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: Apache-2.0
+//
+// odin-wifi: the Wi-Fi manager. It turns the WIFI_* parameters into a
+// running access point or station on one interface:
+//
+//   parameters (odin-paramd)  ->  odin-wifi  ->  wpad over ubus
+//                                            ->  udhcpd or udhcpc
+//
+// - WIFI_MODE off:      nothing runs, the driver is unloaded.
+// - access point:       hostapd on WIFI_AP_CHAN, address 192.168.43.1/24,
+//                       a DHCP server for the clients.
+// - station:            wpa_supplicant with the stored networks, a DHCP
+//                       client.
+// - station, else AP:   station first; if it has not joined a network
+//                       after WIFI_AP_WAIT seconds, the access point.
+//
+// A change of any WIFI_* parameter is applied about a second later. The
+// interface comes and goes with the USB port's role (the module is there
+// only in host mode); the manager waits for it and starts over when it
+// returns.
+//
+// State for others: ubus object "odin.wifi", method "status".
+// Passphrases go only into configuration files under /var/run/odin-wifi
+// (RAM, mode 0600) and are never logged.
+
+'use strict';
+
+import * as fs from 'fs';
+import * as ubus from 'ubus';
+import * as uloop from 'uloop';
+import * as param from 'odin.param';
+import {
+	WIFI_MODE_OFF, WIFI_MODE_ACCESS_POINT, WIFI_MODE_STATION,
+	WIFI_MODE_STATION_ELSE_ACCESS_POINT,
+	WIFI_BAND_2_4_GHZ_ONLY, WIFI_BAND_5_GHZ_ONLY
+} from 'odin.params.wifi';
+
+const IFACE = 'wlan0';
+const DRIVER_MODULE = '8733bu';
+const RUN = '/var/run/odin-wifi';
+const AP_ADDRESS = '192.168.43.1';
+const AP_POOL = [ '192.168.43.10', '192.168.43.50' ];
+const WPA_CTRL = '/var/run/wpa_supplicant';
+const HOSTNAME = trim(fs.readfile('/proc/sys/kernel/hostname') ?? 'odin');
+
+const FREQ_2G = [ 2412, 2417, 2422, 2427, 2432, 2437, 2442, 2447, 2452, 2457, 2462, 2467, 2472 ];
+const FREQ_5G = [ 5180, 5200, 5220, 5240, 5260, 5280, 5300, 5320, 5500, 5520, 5540, 5560, 5580,
+                  5600, 5620, 5640, 5660, 5680, 5700, 5720, 5745, 5765, 5785, 5805, 5825 ];
+
+let conn;
+// What runs now: 'off', 'waiting' (no interface), 'station', 'ap'.
+let state = 'off';
+let note = '';          // why, for the status
+let fallback = false;   // the access point runs because the station did not connect
+let dhcp;               // the DHCP child process
+let dhcp_wanted;        // its command, restarted if it dies
+let timers = {};
+
+function log(text) {
+	warn(`odin-wifi: ${text}\n`);
+}
+
+function hex(s) {
+	let out = '';
+	for (let i = 0; i < length(s); i++)
+		out += sprintf('%02x', ord(s, i));
+	return out;
+}
+
+function write_private(path, text) {
+	let f = fs.open(path, 'w', 0600);
+	if (!f)
+		return false;
+	f.write(text);
+	f.close();
+	return true;
+}
+
+function have_iface() {
+	return fs.access(`/sys/class/net/${IFACE}`);
+}
+
+function later(name, ms, fn) {
+	timers[name]?.cancel();
+	timers[name] = uloop.timer(ms, fn);
+}
+
+function cancel(name) {
+	timers[name]?.cancel();
+	delete timers[name];
+}
+
+// --- DHCP child -----------------------------------------------------------
+
+function dhcp_stop() {
+	dhcp_wanted = null;
+	cancel('dhcp');
+	if (dhcp) {
+		system([ 'kill', `${dhcp.pid()}` ]);
+		dhcp = null;
+	}
+}
+
+function dhcp_start(command) {
+	dhcp_stop();
+	dhcp_wanted = command;
+	let mine;
+	mine = uloop.process(command[0], slice(command, 1), {}, function(code) {
+		// The exit of a process we stopped arrives after its successor has
+		// started: only the current one may clear the handle or be restarted.
+		if (dhcp != mine)
+			return;
+		dhcp = null;
+		if (dhcp_wanted == command)
+			later('dhcp', 3000, () => dhcp_start(command));
+	});
+	dhcp = mine;
+}
+
+// --- station ----------------------------------------------------------------
+
+function network_block(ssid, pass, priority, cfg) {
+	if (!length(ssid))
+		return '';
+	let lines = [ 'network={', `\tssid=${hex(ssid)}`, '\tscan_ssid=1', `\tpriority=${priority}` ];
+	if (length(pass))
+		push(lines, `\tpsk="${pass}"`);
+	else
+		push(lines, '\tkey_mgmt=NONE');
+	let freqs = cfg.BAND == WIFI_BAND_2_4_GHZ_ONLY ? FREQ_2G : cfg.BAND == WIFI_BAND_5_GHZ_ONLY ? FREQ_5G : null;
+	if (freqs) {
+		push(lines, `\tfreq_list=${join(' ', freqs)}`);
+		push(lines, `\tscan_freq=${join(' ', freqs)}`);
+	}
+	push(lines, '}');
+	return join('\n', lines) + '\n';
+}
+
+function station_problem(cfg) {
+	if (!length(cfg.STA0_SSID) && !length(cfg.STA1_SSID))
+		return 'no network is stored (WIFI_STA0_SSID)';
+	for (let n in [ 'STA0', 'STA1' ]) {
+		let pass = cfg[`${n}_PASS`];
+		if (length(cfg[`${n}_SSID`]) && length(pass) && length(pass) < 8)
+			return `the passphrase of WIFI_${n} is shorter than 8 characters`;
+	}
+	return null;
+}
+
+function station_start(cfg) {
+	let config = `${RUN}/wpa_supplicant-${IFACE}.conf`;
+	let text = network_block(cfg.STA0_SSID, cfg.STA0_PASS, 2, cfg) +
+	           network_block(cfg.STA1_SSID, cfg.STA1_PASS, 1, cfg);
+	if (!write_private(config, text))
+		return 'cannot write the configuration';
+	let reply = conn.call('wpa_supplicant', 'config_add',
+	                      { driver: 'nl80211', iface: IFACE, config, ctrl: WPA_CTRL });
+	if (!reply)
+		return `wpa_supplicant refused the interface: ${ubus.error()}`;
+	dhcp_start([ '/sbin/udhcpc', '-f', '-i', IFACE, '-x', `hostname:${HOSTNAME}`, '-t', '5', '-A', '5' ]);
+	return null;
+}
+
+function station_connected() {
+	let p = fs.popen(`wpa_cli -p ${WPA_CTRL} -i ${IFACE} status 2>/dev/null`);
+	if (!p)
+		return false;
+	let text = p.read('all');
+	p.close();
+	return match(text ?? '', /(^|\n)wpa_state=COMPLETED(\n|$)/) != null;
+}
+
+// --- access point -----------------------------------------------------------
+
+function ap_problem(cfg) {
+	if (!length(cfg.AP_SSID))
+		return 'WIFI_AP_SSID is empty';
+	if (length(cfg.AP_PASS) < 8)
+		return 'WIFI_AP_PASS is not set or shorter than 8 characters';
+	return null;
+}
+
+function ap_start(cfg) {
+	let config = `${RUN}/hostapd-${IFACE}.conf`;
+	let chan = cfg.AP_CHAN;
+	let text = join('\n', [
+		`interface=${IFACE}`,
+		'driver=nl80211',
+		'ctrl_interface=/var/run/hostapd',
+		`ssid2=${hex(cfg.AP_SSID)}`,
+		`hw_mode=${chan > 14 ? 'a' : 'g'}`,
+		`channel=${chan}`,
+		'ieee80211n=1',
+		'wmm_enabled=1',
+		'wpa=2',
+		'wpa_key_mgmt=WPA-PSK',
+		'rsn_pairwise=CCMP',
+		`wpa_passphrase=${cfg.AP_PASS}`,
+	]) + '\n';
+	if (!write_private(config, text))
+		return 'cannot write the configuration';
+	if (!conn.call('hostapd', 'config_add', { iface: IFACE, config }))
+		return `hostapd refused the interface: ${ubus.error()}`;
+	system([ 'ip', 'addr', 'replace', `${AP_ADDRESS}/24`, 'dev', IFACE ]);
+
+	// No router and no name server are offered: the board is not a way to
+	// the Internet, and a phone then keeps its own.
+	let leases = `${RUN}/udhcpd-${IFACE}.leases`;
+	if (!fs.access(leases))
+		fs.writefile(leases, '');
+	let dhcp_config = `${RUN}/udhcpd-${IFACE}.conf`;
+	fs.writefile(dhcp_config, join('\n', [
+		`interface ${IFACE}`,
+		`start ${AP_POOL[0]}`,
+		`end ${AP_POOL[1]}`,
+		'max_leases 32',
+		`lease_file ${leases}`,
+		'opt subnet 255.255.255.0',
+		'opt lease 3600',
+	]) + '\n');
+	dhcp_start([ '/usr/sbin/udhcpd', '-f', dhcp_config ]);
+	return null;
+}
+
+// --- the whole ---------------------------------------------------------------
+
+function teardown() {
+	cancel('fallback');
+	cancel('wait');
+	dhcp_stop();
+	if (state == 'station')
+		conn.call('wpa_supplicant', 'config_remove', { iface: IFACE });
+	if (state == 'ap')
+		conn.call('hostapd', 'config_remove', { iface: IFACE });
+	if (have_iface()) {
+		system([ 'ip', 'addr', 'flush', 'dev', IFACE ]);
+		system([ 'ip', 'link', 'set', IFACE, 'down' ]);
+	}
+	// The configuration files hold passphrases.
+	for (let f in fs.glob(`${RUN}/*.conf`))
+		fs.unlink(f);
+	state = 'off';
+	fallback = false;
+}
+
+function start(what, cfg) {
+	let problem = (what == 'ap' ? ap_problem : station_problem)(cfg) ??
+	              (what == 'ap' ? ap_start : station_start)(cfg);
+	if (problem) {
+		note = problem;
+		log(`${what} not started: ${problem}`);
+		return false;
+	}
+	state = what;
+	note = '';
+	log(what == 'ap' ? `access point "${cfg.AP_SSID}" on channel ${cfg.AP_CHAN}` : 'station started');
+	return true;
+}
+
+function apply() {
+	teardown();
+
+	let cfg = param.group('WIFI_');
+	if (!cfg) {
+		note = `no parameters: ${param.error()}`;
+		log(note);
+		later('wait', 5000, apply);
+		return;
+	}
+	if (cfg.MODE == WIFI_MODE_OFF) {
+		note = 'switched off';
+		// The driver holds about 3 MB; give it back while Wi-Fi is off.
+		if (fs.access(`/sys/module/${DRIVER_MODULE}`))
+			system([ 'rmmod', DRIVER_MODULE ]);
+		return;
+	}
+
+	// The driver is loaded only when Wi-Fi is wanted. Without the module on
+	// the bus (gadget mode, or nothing plugged) there is no interface: look
+	// again in a while.
+	if (!have_iface())
+		system([ 'modprobe', '-q', DRIVER_MODULE ]);
+	if (!have_iface()) {
+		state = 'waiting';
+		note = `no interface ${IFACE}`;
+		later('wait', 3000, apply);
+		return;
+	}
+
+	if (cfg.MODE == WIFI_MODE_ACCESS_POINT) {
+		start('ap', cfg);
+	} else if (cfg.MODE == WIFI_MODE_STATION) {
+		start('station', cfg);
+	} else if (cfg.MODE == WIFI_MODE_STATION_ELSE_ACCESS_POINT) {
+		// Without a usable station setup the access point comes at once.
+		if (!start('station', cfg)) {
+			fallback = start('ap', cfg);
+			return;
+		}
+		later('fallback', cfg.AP_WAIT * 1000, function() {
+			if (state != 'station' || station_connected())
+				return;
+			log(`no network joined in ${cfg.AP_WAIT} s, falling back to the access point`);
+			teardown();
+			fallback = start('ap', cfg);
+		});
+	}
+}
+
+// The interface can vanish under a running setup (the port changed role).
+function watch() {
+	if ((state == 'station' || state == 'ap') && !have_iface()) {
+		log(`interface ${IFACE} is gone`);
+		apply();
+	}
+	later('watch', 2000, watch);
+}
+
+function status() {
+	let s = { state, iface: IFACE, present: have_iface() ? true : false };
+	if (length(note))
+		s.note = note;
+	if (state == 'ap')
+		s.fallback = fallback;
+	if (state == 'station')
+		s.connected = station_connected();
+	return s;
+}
+
+uloop.init();
+
+conn = ubus.connect();
+if (!conn) {
+	log(`cannot reach ubus: ${ubus.error()}`);
+	exit(1);
+}
+param.connect(conn);
+if (!param.wait(30)) {
+	log(param.error());
+	exit(1);
+}
+
+fs.mkdir(RUN, 0700);
+
+conn.publish('odin.wifi', {
+	status: { call: (req) => status() },
+});
+
+// Several parameters usually change together (name and passphrase): apply
+// once, a second after the last change.
+let listener = param.listen('WIFI_*', () => later('apply', 1000, apply));
+if (!listener)
+	log(`cannot listen for changes: ${param.error()}`);
+
+// Leave nothing running behind us.
+for (let sig in [ 'SIGTERM', 'SIGINT' ])
+	uloop.signal(sig, () => { teardown(); uloop.end(); });
+
+apply();
+watch();
+uloop.run();
+teardown();
