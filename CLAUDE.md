@@ -69,6 +69,10 @@ To build a component from a local clone, set `<PKG>_OVERRIDE_SRCDIR` in
   image. Give a new daemon's resident memory and a kernel module's size in
   the pull request. Build optional drivers as modules and load them on
   demand; do not start a service that is not needed yet.
+- C++ is C++26, with no cap: every board configuration builds with our own
+  GCC 16 toolchain, so write to the newest standard and use what the
+  language offers. Do not hold code to an older standard for the sake of
+  some other compiler.
 - The update path must stay independent of the flight stack: nothing in the
   updater may depend on the controller or on the message schema.
 - Never write to a board's flash, and do not rewrite an SD card, without the
