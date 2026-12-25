@@ -25,7 +25,7 @@ Details in `docs/design.md`, "Implementation status".
 | `patches/` | Patches for components we do not fork |
 | `package/` | Packages for the vendor components and our own tools |
 | `container/` | Build container: Buildroot host dependencies, the Bootlin GCC 16 toolchains everything is built with, and the vendor toolchains |
-| `docs/` | Design and documentation; start with `docs/design.md`. Boot chain: `docs/bootloader.md`. Init and services: `docs/init.md`. Scripting rules: `docs/scripting.md`. Video: `docs/video.md` |
+| `docs/` | Design and documentation; start with `docs/design.md`. Boot chain: `docs/bootloader.md`. Init and services: `docs/init.md`. Scripting rules: `docs/scripting.md`. Video: `docs/video.md`. The USB port as gadget or Wi-Fi host: `docs/usb.md` |
 
 ## Sources
 

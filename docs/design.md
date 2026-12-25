@@ -22,7 +22,7 @@ cores that matter here:
   flight.
 
 Storage is one SD card. There is one USB port: device mode by default,
-host mode for a USB Wi-Fi module ("USB port role" below).
+host mode for a USB Wi-Fi module ([usb.md](usb.md)).
 
 ## Boot chain
 
@@ -163,22 +163,10 @@ Wi-Fi it was added for.
 ## USB port role
 
 The port is a device (network and MTP) or a host (for a Wi-Fi module), not
-both. `odin-usbmode` (service `usbmode`) decides: with a cable to a
-computer the port is a device; without one it becomes a host, and the
-`usbgadget` and `dhcp` services are stopped for that time and started
-again afterwards. The current role is in `/tmp/run/usb-mode`.
-
-Where the cable is seen is board-specific and given in
-`/etc/odin/usbmode.json` (a GPIO value file, optionally a file that sets a
-mux). No board has that file yet, because no board has the detection
-circuit: the Duo 256M prototype is switched by hand, `touch /run/usb-host`
-for host mode or `echo 60 > /run/usb-host` for 60 seconds of it.
-
-The kernel side is the dwc2 driver in dual-role mode with a role switch,
-peripheral by default; the fork carries three fixes for this controller
-(PHY mode set with the role, an interrupt storm after the switch, DMA in
-host mode). Tested on the Duo 256M: both directions of the switch, a Wi-Fi
-module in host mode. Not tested: detection by a GPIO.
+both. `odin-usbmode` decides by one rule: with a cable to a computer the
+port is a device, without one it becomes a host. How it sees the cable,
+what a switch does, the kernel side and what is tested are in
+[usb.md](usb.md).
 
 ## Wi-Fi
 
