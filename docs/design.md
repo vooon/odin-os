@@ -33,14 +33,23 @@ pieces are described in [bootloader.md](bootloader.md).
 - The first-stage loader, OpenSBI and U-Boot are packed into one initial
   binary, `fip.bin`. It is not redundant and is expected to change rarely.
 - The loader does not start the small core. `fip.bin` is packed without a
-  small-core image, a case the loader supports.
+  small-core image; in that case the loader sets the core's start address
+  (a register U-Boot cannot reach on the SG2002's Cortex-A53), clears the
+  mailbox message slots and leaves the core in reset.
 - U-Boot selects the active slot, checks the firmware image in it, starts
   the small core from it, arms the watchdog, and boots the kernel as a FIT
   image read from its partition.
 - The boot ROM reads only the MBR: tested on the Milk-V Duo, a pure GPT
   card does not boot. The card therefore carries a hybrid MBR with one
   entry for the FAT boot partition; U-Boot and Linux use the GPT.
-- **Open:** starting the small core from U-Boot has not been tried.
+- On `milkv_duo_256m_a53` U-Boot starts the small core with its `rtcore
+  start` command: it checks the hash of the image named `c906l` in the
+  firmware FIT of the active slot, copies it to its load address, clears
+  the mailbox slots and releases the core's reset. Tested with a bench
+  firmware written to the slots by hand, after warm reboots and after a
+  power-on. A slot without a valid image is reported and Linux boots
+  without the small core; nothing puts a firmware into the slots yet. The
+  other boards do not start the small core.
 
 ## SD card layout
 
