@@ -5,14 +5,16 @@ FROM docker.io/library/debian:13-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
         bc bison build-essential bzip2 ca-certificates cmake cpio curl \
         device-tree-compiler dosfstools file flex gawk git \
-        libncurses-dev libssl-dev locales mtools patch perl python3 \
-        rsync unzip wget xz-utils zstd \
+        libncurses-dev libssl-dev locales mtools ninja-build patch perl \
+        python3 rsync unzip wget xz-utils zstd \
     && rm -rf /var/lib/apt/lists/* \
     && sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen && locale-gen
 ENV LANG=en_US.UTF-8
 
 # cmake is here so that Buildroot uses it and does not build its own
 # (host-cmake), which took seven and a half of a CI run's eighteen minutes.
+# ninja is for builds made by hand in the container, such as the small
+# core's firmware; Buildroot builds its own ninja for packages that use it.
 
 # Vendor toolchains from sophgo/host-tools at a pinned commit. Only the two
 # RISC-V ones are taken: musl for Linux, bare-metal for the small core.
