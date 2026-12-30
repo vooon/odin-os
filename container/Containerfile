@@ -7,7 +7,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         device-tree-compiler dosfstools file flex gawk git \
         libjson-c-dev libncurses-dev libssl-dev locales mtools ninja-build \
         patch perl pkg-config \
-        python3 rsync unzip wget xz-utils zstd \
+        python3 qemu-system-riscv rsync sdcc u-boot-tools unzip wget \
+        xz-utils zstd \
     && rm -rf /var/lib/apt/lists/* \
     && sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/' /etc/locale.gen && locale-gen
 ENV LANG=en_US.UTF-8
@@ -16,6 +17,10 @@ ENV LANG=en_US.UTF-8
 # (host-cmake), which took seven and a half of a CI run's eighteen minutes.
 # ninja is for builds made by hand in the container, such as the small
 # core's firmware; Buildroot builds its own ninja for packages that use it.
+#
+# For the flight stack (odin-fc): sdcc compiles the program of the SG2002's
+# 8051, mkimage (u-boot-tools) packs the firmware FIT, and QEMU starts the
+# small core's firmware for a test without a board.
 
 # Vendor toolchains from sophgo/host-tools at a pinned commit. Only the two
 # RISC-V ones are taken: musl for Linux, bare-metal for the small core.
