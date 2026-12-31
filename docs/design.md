@@ -330,6 +330,7 @@ closed parts, memory and usage are described in [video.md](video.md).
 | Small-core start from the slot | U-Boot's part tested on the Duo 256M in Cortex-A53 mode with a bench firmware |
 | Firmware of `odin-fc` in the SD card image and the update file | installed as an update on the Duo 256M: U-Boot starts it, its heartbeat runs, no fault recorded. The SD card image was checked, not started |
 | SoC temperature (`cv1800_thermal`, Cortex-A53 board) | reads on the Duo 256M, 34 °C idle and 35.4 °C after 25 s of load; the interrupt at a trip point is not tested. Trip points at 80, 90 and 100 °C, none of them critical: the kernel would switch the board off, the small core included |
+| Serial number of the chip, from the eFuse, at `/sys/devices/soc0/serial_number` | works on the Milk-V Duo and on the Duo 256M in Cortex-A53 mode; it is the USB and MTP serial number of the board |
 | Health check of the small core | not started |
 
 How the boot binary is built and what our patches are is in
