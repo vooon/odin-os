@@ -164,7 +164,8 @@ parameter metadata format.
   C++ programs link `libodin-param`.
 
 On the console: `param` shows what differs from the defaults, `param list`,
-`param get NAME`, `param set NAME VALUE`, `param reset NAME`.
+`param get NAME`, `param set NAME VALUE`, `param reset NAME`. The store is on
+`milkv_duo_256m_a53` only, like the Wi-Fi it was added for.
 
 ## USB port role
 
