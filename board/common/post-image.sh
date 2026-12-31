@@ -29,11 +29,32 @@ for dtb in $(sed -n 's|.*/incbin/("\./\(.*\.dtb\)").*|\1|p' kernel.its); do
 	compatible="$compatible${compatible:+, }\"$name\""
 done
 [ -n "$compatible" ] || { echo "no device tree in kernel.its" >&2; exit 1; }
-version=$(git -C "$BR2_EXTERNAL_ODIN_PATH" describe --always --dirty 2>/dev/null || echo unknown)
-sed -e "s/@VERSION@/$version/" -e "s/@BOARD@/$2/" -e "s/@COMPATIBLE@/$compatible/" "$COMMON_DIR/swupdate/sw-description.in" > sw-description
-printf '%s\n' sw-description kernel.itb rootfs.erofs | cpio -o -H crc --quiet > "odin-os-$2.swu"
 
-"$BR2_EXTERNAL_ODIN_PATH/buildroot/support/scripts/genimage.sh" -c "$COMMON_DIR/genimage.cfg"
+# The small core's firmware, for the boards that have one. It must be built
+# for a board of this image. Without it nothing may name the file: a copy
+# left from an earlier build could be lying here.
+if grep -q '^BR2_PACKAGE_ODIN_FC=y' "$BR2_CONFIG"; then
+	firmware=firmware.itb
+	name=$("$HOST_DIR/bin/fdtget" -t s firmware.itb /configurations/odin compatible)
+	case "$compatible" in
+	*"\"$name\""*) ;;
+	*) echo "firmware.itb is for $name, the image for $compatible" >&2; exit 1 ;;
+	esac
+	in_description='s/@FIRMWARE@//'
+	in_card=
+else
+	firmware=
+	in_description='/@FIRMWARE@/d'
+	in_card='/^[^#]*firmware\.itb/d'
+fi
+sed -e "$in_card" "$COMMON_DIR/genimage.cfg" > genimage.cfg
+
+version=$(git -C "$BR2_EXTERNAL_ODIN_PATH" describe --always --dirty 2>/dev/null || echo unknown)
+sed -e "s/@VERSION@/$version/" -e "s/@BOARD@/$2/" -e "s/@COMPATIBLE@/$compatible/" -e "$in_description" "$COMMON_DIR/swupdate/sw-description.in" > sw-description
+# shellcheck disable=SC2086 # the firmware's name or nothing
+printf '%s\n' sw-description kernel.itb $firmware rootfs.erofs | cpio -o -H crc --quiet > "odin-os-$2.swu"
+
+"$BR2_EXTERNAL_ODIN_PATH/buildroot/support/scripts/genimage.sh" -c genimage.cfg
 
 # Check on the real image that the data partition can be grown the way the
 # first boot does it.

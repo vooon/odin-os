@@ -1,6 +1,8 @@
 /* Update description for SWUpdate. Partition numbers as in genimage.cfg.
  * The running system asks for the slot it is not running from
- * (see /etc/swupdate/conf.d/20-odin-slot). */
+ * (see /etc/swupdate/conf.d/20-odin-slot).
+ * post-image.sh drops the lines marked FIRMWARE for a board without a
+ * small-core firmware. */
 software =
 {
 	version = "@VERSION@";
@@ -13,6 +15,7 @@ software =
 		slot-a: {
 			images: (
 				{ filename = "kernel.itb"; device = "/dev/mmcblk0p3"; type = "raw"; installed-directly = true; },
+				@FIRMWARE@{ filename = "firmware.itb"; device = "/dev/mmcblk0p5"; type = "raw"; installed-directly = true; },
 				{ filename = "rootfs.erofs"; device = "/dev/mmcblk0p7"; type = "raw"; installed-directly = true; }
 			);
 			bootenv: (
@@ -23,6 +26,7 @@ software =
 		slot-b: {
 			images: (
 				{ filename = "kernel.itb"; device = "/dev/mmcblk0p4"; type = "raw"; installed-directly = true; },
+				@FIRMWARE@{ filename = "firmware.itb"; device = "/dev/mmcblk0p6"; type = "raw"; installed-directly = true; },
 				{ filename = "rootfs.erofs"; device = "/dev/mmcblk0p8"; type = "raw"; installed-directly = true; }
 			);
 			bootenv: (

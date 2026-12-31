@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+config BR2_PACKAGE_ODIN_FC
+	bool "odin-fc (firmware of the small core)"
+	depends on BR2_TARGET_UBOOT # "rtcore start" loads the firmware
+	select BR2_PACKAGE_HOST_UBOOT_TOOLS
+	select BR2_PACKAGE_HOST_UBOOT_TOOLS_FIT_SUPPORT
+	help
+	  The flight stack. Built so far: the firmware FIT image with the
+	  program of the small core and that of the 8051. It goes into
+	  the firmware slots of the SD card image and into the update
+	  file, not into the root filesystem.
+
+	  Needs the RISC-V GCC 16 and SDCC of the build container.
+
+	  https://github.com/vooon/odin-fc
+
+if BR2_PACKAGE_ODIN_FC
+
+config BR2_PACKAGE_ODIN_FC_BOARD
+	string "Board"
+	help
+	  Name of a directory under boards/ in odin-fc. The board name in
+	  its firmware must be one the kernel image has a device tree
+	  for; the build checks that.
+
+endif
