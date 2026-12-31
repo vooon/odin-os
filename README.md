@@ -13,7 +13,7 @@ H.265 or H.264 over RTSP, JPEG, and the NPU. That image also has Wi-Fi
 (access point or station, on a USB module), a parameter store for the
 settings, and a USB port that is a device or a host. U-Boot
 starts the small core's firmware, built from `odin-fc`, a skeleton that
-has not run on a board yet.
+drives no pin yet.
 Details in `docs/design.md`, "Implementation status".
 
 ## Layout
