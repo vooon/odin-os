@@ -118,8 +118,10 @@ controller, without which the switch does not work on the SG2002:
 
 - the PHY's mode is set together with the role;
 - an OTG interrupt that fires continuously after the switch is masked;
-- DMA is used in host mode (the transfer rate with a storage device went
-  from 1.4 to 34 MB/s).
+- DMA is used, which mainline switches off for this chip. As a host, a
+  storage device reads at 34 MB/s, before at 1.4. As a device, the USB
+  network carries 38 MB/s from the board (14.5 before) with the processor
+  39 % busy (87 % before), and 32 MB/s to it (20 before).
 
 ## State
 
