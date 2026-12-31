@@ -112,10 +112,18 @@ turns restarting off.
 ## Using it
 
 ```sh
-/etc/init.d/dropbear restart      # also: start, stop, status
-ubus call service list            # every service and its instances
+service                           # every service: start order, state, processes
+service dropbear                  # one of them; exit status 0 if it runs
+service dropbear restart          # also: start, stop
+ubus call service list            # all procd knows, as JSON
 logread                           # the log; logread -f follows it
 ```
+
+The states are `running`, `stopped`, `failed` (its processes ended and are
+not restarted), `partly` (some of them), and `once` for a script that has
+no processes. `service` calls the script in `/etc/init.d` for an action.
+There is no `enable` or `disable`: the root filesystem is read-only and the
+start order is fixed when the image is built.
 
 To add a service, put a script into the root overlay
 (`board/common/rootfs-overlay/etc/init.d/`), or install it from a package,

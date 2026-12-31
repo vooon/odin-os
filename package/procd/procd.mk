@@ -35,6 +35,8 @@ define PROCD_INSTALL_SBIN
 		$(TARGET_DIR)/etc/preinit
 	$(INSTALL) -D -m 0644 $(PROCD_PKGDIR)/files/rc.uc \
 		$(TARGET_DIR)/usr/share/ucode/odin/rc.uc
+	$(INSTALL) -D -m 0755 $(PROCD_PKGDIR)/files/service \
+		$(TARGET_DIR)/usr/sbin/service
 	mkdir -p $(TARGET_DIR)/etc/rc.d $(TARGET_DIR)/etc/init.d
 endef
 PROCD_POST_INSTALL_TARGET_HOOKS += PROCD_INSTALL_SBIN
