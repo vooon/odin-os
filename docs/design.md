@@ -48,8 +48,10 @@ pieces are described in [bootloader.md](bootloader.md).
   the mailbox slots and releases the core's reset. Tested with a bench
   firmware written to the slots by hand, after warm reboots and after a
   power-on. A slot without a valid image is reported and Linux boots
-  without the small core; nothing puts a firmware into the slots yet. The
-  other boards do not start the small core.
+  without the small core. The firmware is the package `odin-fc`; the SD
+  card image has it in both slots and an update file brings it along with
+  the kernel. The other boards do not start the small core and have no
+  firmware.
 
 ## SD card layout
 
@@ -60,7 +62,7 @@ GPT with a hybrid MBR entry for the boot partition, in this order:
 | 1 | boot (FAT, also listed in the MBR) | 16 MB | `fip.bin` |
 | 2 | env | 1 MB | U-Boot environment, two copies |
 | 3, 4 | kernel A / B | 8 MB each | kernel FIT image |
-| 5, 6 | firmware A / B | 4 MB each | small-core firmware image (empty at present) |
+| 5, 6 | firmware A / B | 4 MB each | firmware FIT image of the small core and the 8051; empty on boards without one |
 | 7, 8 | rootfs A / B | 128 MB each | read-only root filesystem (EROFS, LZ4) |
 | 9 | data | rest of the card | configuration, logs, recordings; 64 MB in the image, grown at first boot |
 
@@ -211,11 +213,12 @@ regulatory domain (none is set).
 The OS handles the firmware image without knowing anything about the
 flight stack's internal messaging.
 
-**Image format: a FIT image**, the same container the kernel uses (agreed,
-not implemented: firmware loading has not been started). U-Boot already
-verifies FIT hashes and takes the load address from the image, so the boot
-loader needs no parser of our own, and the updater reads the same
-properties on Linux before installing.
+**Image format: a FIT image**, the same container the kernel uses. U-Boot
+already verifies FIT hashes and takes the load address from the image, so
+the boot loader needs no parser of our own. `odin-fc` makes the image, and
+the build here refuses one made for a board the kernel image has no device
+tree for. The board itself does not compare the board name yet, neither in
+U-Boot nor before installing.
 
 | Property | Purpose |
 | --- | --- |
@@ -225,9 +228,8 @@ properties on Linux before installing.
 | load address and entry point | the small-core memory region differs per board |
 | SHA-256 hash of each image | detects corruption |
 
-One FIT can hold several images. The small-core program is the only one
-at present; a program for another processor of the chip (the SG2002's
-8051) would be one more image in the same file.
+One FIT can hold several images: the small core's program (`c906l`) and
+the one for the SG2002's 8051 (`dshot-core`), which nothing loads yet.
 
 The firmware binary also carries a small build-identity block, so that
 the running core can report which build it is without reading the FIT.
@@ -236,7 +238,9 @@ The hash guards against corruption only; updates are not signed at
 present. The board codename is the device tree's first `compatible`
 string, the one the update description lists.
 
-**Commands provided by the flight stack**, called by the updater:
+**Commands provided by the flight stack**, called by the updater (none
+exists yet; `odin-core-status` in `odin-agent` is a stand-in that always
+answers "absent"):
 
 - health: is the firmware running correctly (used to mark a slot good);
 - build: which firmware build is loaded;
@@ -259,7 +263,8 @@ Linux keeps running.
 | Video modules | `vooon/odin-osdrv` (fork of `sophgo/osdrv`) | `odin-7.3`, the port to mainline, for the Cortex-A53 board; the RISC-V boards build Sophgo's repository directly |
 | U-Boot | `vooon/odin-u-boot`: mainline U-Boot plus our board support | `odin-2026.10` (`odin-2021.10` is the retired vendor line) |
 | First-stage loader | `vooon/odin-fsbl` (fork of `sophgo/fsbl`) | `odin-dev` |
-| FreeRTOS support | `vooon/odin-freertos` (fork of `sophgo/freertos`) | `odin-dev`; no package builds it yet |
+| Flight stack | `vooon/odin-fc`: firmware of the small core (on upstream FreeRTOS) and of the 8051 | pinned commit |
+| Vendor's FreeRTOS support | `vooon/odin-freertos` (fork of `sophgo/freertos`) | `odin-dev`; reference, no package builds it |
 | Wi-Fi daemons | `vooon/odin-wpad`: OpenWrt's hostapd package as a patched source tree | `odin-dev` |
 | Wi-Fi driver | `vooon/odin-realtek-wlan` (fork of `OpenIPC/realtek-wlan`) | `odin-dev-rtl8733bu` |
 | Parameter store | `vooon/odin-param` | release tags |
@@ -284,8 +289,9 @@ use the same toolchain for ARM64, also with musl. Sophgo's closed ISP
 objects for ARM64 were compiled against glibc but link and run in the
 musl system (see `docs/video.md`). The vendor sources needed small changes for it;
 they are in our forks. The vendor's bare-metal GCC 10.2 stays in the build
-container for the small core's firmware, and its Linux toolchain for
-whatever vendor binary libraries may need it later.
+container for the vendor's small-core firmware, and its Linux toolchain for
+whatever vendor binary libraries may need it later. `odin-fc` is built with
+the mainline RISC-V toolchain and, for the 8051, with SDCC.
 
 The C906 traps on `fence.tso`, a memory-ordering instruction that current
 GCC emits for some C++ atomic operations (reference counts of
@@ -320,8 +326,11 @@ closed parts, memory and usage are described in [video.md](video.md).
 | procd as init with ucode start-up scripts | works on the Milk-V Duo |
 | Video: sensor, ISP, scaler, H.264 encoder | works on the Milk-V Duo from a test program (1080p in, 720p out, 30 fps); not integrated |
 | Milk-V Duo 256M (SG2002), RISC-V mode | boots to SSH and the agent with the same image layout; pin functions set by U-Boot; camera to H.265 over RTSP works through the tuning daemon (1080p30, GC2083); updates and the header's interfaces not tried yet |
-| Milk-V Duo 256M (SG2002), Cortex-A53 mode | chosen as the target. Board `milkv_duo_256m_a53` boots to SSH, the agent and SWUpdate: loader built for ARM, Sophgo's binary ARM Trusted Firmware, our ARM port of mainline U-Boot, mainline Linux 7.3.11 with the device tree in the kernel fork, musl. Video works with the vendor modules ported to 7.3: camera to H.265 and H.264 over RTSP (1080p30, GC2083), JPEG and MJPEG from a test program. The NPU runs a face detector through Sophgo's runtime; the runtime is the package `sophgo-cviruntime`, whose test program gives 9.69 ms per inference on the board. Updates through the agent work in both directions between the slots. The console is UART2 on header pins 6 and 7, because UART0 is kept for the control receiver; from Linux, UART0 (CRSF at 1562500 baud) and SPI2 (an inertial sensor and a barometer) were read on the header as a wiring test, both meant for the real-time core later. The small-core mailbox is not in its kernel configuration yet. The kernel's device tree keeps the 2 MB set aside for the small core's firmware out of Linux's memory. Known fault: U-Boot itself still counts that region as its own memory and relocates into it; to fix before that core is started. Its update files carry the board name `milkv,duo256m-a53`, so the two modes do not accept each other's updates |
-| Health check, small-core start | not started |
+| Milk-V Duo 256M (SG2002), Cortex-A53 mode | chosen as the target. Board `milkv_duo_256m_a53` boots to SSH, the agent and SWUpdate: loader built for ARM, Sophgo's binary ARM Trusted Firmware, our ARM port of mainline U-Boot, mainline Linux 7.3.11 with the device tree in the kernel fork, musl. Video works with the vendor modules ported to 7.3: camera to H.265 and H.264 over RTSP (1080p30, GC2083), JPEG and MJPEG from a test program. The NPU runs a face detector through Sophgo's runtime; the runtime is the package `sophgo-cviruntime`, whose test program gives 9.69 ms per inference on the board. Updates through the agent work in both directions between the slots. The console is UART2 on header pins 6 and 7, because UART0 is kept for the control receiver; from Linux, UART0 (CRSF at 1562500 baud) and SPI2 (an inertial sensor and a barometer) were read on the header as a wiring test, both meant for the real-time core later. The small-core mailbox is not in its kernel configuration yet. The kernel's device tree keeps the 2 MB set aside for the small core's firmware out of Linux's memory. U-Boot stays out of it as well. Its update files carry the board name `milkv,duo256m-a53`, so the two modes do not accept each other's updates |
+| Small-core start from the slot | U-Boot's part tested on the Duo 256M in Cortex-A53 mode with a bench firmware |
+| Firmware of `odin-fc` in the SD card image and the update file | installed as an update on the Duo 256M: U-Boot starts it, its heartbeat runs, no fault recorded. The SD card image was checked, not started |
+| SoC temperature (`cv1800_thermal`, Cortex-A53 board) | reads on the Duo 256M, 34 °C idle and 35.4 °C after 25 s of load; the interrupt at a trip point is not tested. Trip points at 80, 90 and 100 °C, none of them critical: the kernel would switch the board off, the small core included |
+| Health check of the small core | not started |
 
 How the boot binary is built and what our patches are is in
 [bootloader.md](bootloader.md). The vendor kernel has no board support of

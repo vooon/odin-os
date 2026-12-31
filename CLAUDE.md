@@ -53,8 +53,8 @@ small core and vendor binaries.
 
 To build a component from a local clone, set `<PKG>_OVERRIDE_SRCDIR` in
 `output/<board>/local.mk` (not tracked). `build.sh` mounts the sibling
-clones `odin-linux`, `odin-u-boot`, `odin-fsbl` and `odin-freertos` at
-`/src/<name>`; other clones are not mounted.
+clones `odin-linux`, `odin-u-boot`, `odin-fsbl`, `odin-freertos` and
+`odin-fc` at `/src/<name>`; other clones are not mounted.
 
 ## Rules
 

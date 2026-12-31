@@ -11,8 +11,9 @@ works from test programs. On the Duo 256M in Cortex-A53 mode, the target,
 it runs mainline Linux 7.3.11 with the vendor video stack: camera to
 H.265 or H.264 over RTSP, JPEG, and the NPU. That image also has Wi-Fi
 (access point or station, on a USB module), a parameter store for the
-settings, and a USB port that is a device or a host. The small core's
-firmware is not started yet.
+settings, and a USB port that is a device or a host. U-Boot
+starts the small core's firmware, built from `odin-fc`, a skeleton that
+drives no pin yet.
 Details in `docs/design.md`, "Implementation status".
 
 ## Layout
@@ -35,13 +36,12 @@ Wi-Fi daemons and driver from forks of OpenWrt's and OpenIPC's trees.
 All are fetched at pinned commits or release tags: `vooon/odin-linux`,
 `vooon/odin-osdrv`, `vooon/odin-u-boot`, `vooon/odin-fsbl`,
 `vooon/odin-wpad`, `vooon/odin-realtek-wlan`, `vooon/odin-param`,
-`vooon/ubox`. `vooon/odin-freertos` is for the small core's firmware,
-which no package builds yet. The table is in `docs/design.md`, "Sources".
+`vooon/ubox`, `vooon/odin-fc`. The table is in `docs/design.md`, "Sources".
 
 To build a component from a local clone during development, set its
 `<PKG>_OVERRIDE_SRCDIR` in `output/<board>/local.mk` (not tracked).
-`build.sh` mounts the clones of the kernel, U-Boot, loader and FreeRTOS
-forks that lie beside this directory at `/src/<name>` in the container;
+`build.sh` mounts the clones of `odin-fc` and of the kernel, U-Boot, loader
+and FreeRTOS forks that lie beside this directory at `/src/<name>` in the container;
 other clones are not mounted.
 
 
