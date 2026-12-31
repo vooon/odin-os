@@ -13,7 +13,8 @@ config BR2_PACKAGE_ODIN_PARAM
 	  code and of the services, each defined once in a definition
 	  file. Installs the service odin-paramd (ubus object
 	  "odin.param", the only writer of the stored values), the
-	  library libodin-param and the ucode client module odin.param.
+	  library libodin-param, the ucode client module odin.param and
+	  the command "param".
 
 	  A package that has parameters installs its definitions with
 	  the odin-param-definitions helper, see odin-param.mk.

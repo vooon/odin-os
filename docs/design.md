@@ -163,9 +163,8 @@ parameter metadata format.
 - Scripts use the ucode module `odin.param`, a client of the service.
   C++ programs link `libodin-param`.
 
-The package pins release 0.1.0. The command-line client `param` came with
-0.2.0 and is not in the image yet. On `milkv_duo_256m_a53` only, like the
-Wi-Fi it was added for.
+On the console: `param` shows what differs from the defaults, `param list`,
+`param get NAME`, `param set NAME VALUE`, `param reset NAME`.
 
 ## USB port role
 

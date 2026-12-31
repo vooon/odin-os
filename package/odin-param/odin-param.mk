@@ -5,7 +5,7 @@
 #
 ################################################################################
 
-ODIN_PARAM_VERSION = 0.1.0
+ODIN_PARAM_VERSION = 0.2.0
 ODIN_PARAM_SITE = $(call github,vooon,odin-param,v$(ODIN_PARAM_VERSION))
 ODIN_PARAM_LICENSE = Apache-2.0
 ODIN_PARAM_LICENSE_FILES = LICENSE

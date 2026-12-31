@@ -1,0 +1,101 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: Apache-2.0
+//
+// service: the services from the command line, after the command of the same
+// name in OpenWrt.
+//
+//   service                    all services and their state
+//   service NAME               the state of one
+//   service NAME ACTION        start, stop, restart, status
+//
+// The state is procd's, the actions are those of /etc/init.d/NAME. There is
+// no enable or disable: the root filesystem is read-only, and the start
+// order is made when the image is built.
+//
+// Exit status: 0 done, or running; 1 not running, or the action failed;
+// 2 wrong usage or no such service.
+
+'use strict';
+
+import * as fs from 'fs';
+import * as ubus from 'ubus';
+
+const DIR = '/etc/init.d';
+const ACTIONS = [ 'start', 'stop', 'restart', 'status' ];
+
+function fail(code, text) {
+	warn(`service: ${text}\n`);
+	exit(code);
+}
+
+// What one script says about itself: its place in the start order, and
+// whether it has processes or only does something once.
+function describe(name) {
+	let text = fs.readfile(`${DIR}/${name}`) ?? '';
+	return {
+		start: match(text, /\n\/\/ rc:[^\n]*start=([0-9]+)/)?.[1] ?? '-',
+		once: !match(text, /\n[ \t]*instances:/),
+	};
+}
+
+function state(instances, once) {
+	let total = length(instances ?? {});
+	if (!total)
+		return once ? 'once' : 'stopped';
+	let running = length(filter(values(instances), (i) => i.running));
+	if (running == total)
+		return 'running';
+	return running ? 'partly' : 'failed';
+}
+
+function details(instances) {
+	let out = [];
+	for (let name, i in instances ?? {}) {
+		let text = i.running ? `${name} ${i.pid}` :
+			`${name} exit ${i.exit_code ?? '?'}`;
+		if (i.respawn_count)
+			text += ` (restarts: ${i.respawn_count})`;
+		push(out, text);
+	}
+	return join(', ', out);
+}
+
+let [ name, action ] = ARGV;
+if (length(ARGV) > 2 || substr(name ?? '', 0, 1) == '-' || (action != null && !(action in ACTIONS))) {
+	warn(`usage: service [NAME [${join('|', ACTIONS)}]]\n`);
+	exit(2);
+}
+
+let scripts = sort(filter(fs.lsdir(DIR) ?? [], (n) => fs.access(`${DIR}/${n}`, 'x')));
+
+if (action != null && action != 'status') {
+	if (!(name in scripts))
+		fail(2, `no service ${name}`);
+	exit(system([ `${DIR}/${name}`, action ]) == 0 ? 0 : 1);
+}
+
+let conn = ubus.connect();
+let known = conn?.call('service', 'list', {});
+if (!known)
+	fail(1, `cannot ask procd: ${ubus.error() ?? conn?.error()}`);
+
+// procd runs a few things that have no script, ubusd for one.
+let names = [ ...scripts, ...sort(filter(keys(known), (n) => !(n in scripts))) ];
+if (name != null) {
+	if (!(name in names))
+		fail(2, `no service ${name}`);
+	names = [ name ];
+}
+
+let rows = map(names, (n) => {
+	let about = (n in scripts) ? describe(n) : { start: '-', once: false };
+	let instances = known[n]?.instances;
+	return { name: n, start: about.start, state: state(instances, about.once), details: details(instances) };
+});
+rows = sort(rows, (a, b) => (+a.start || 0) - (+b.start || 0));
+
+printf('%-14s %-5s %-8s %s\n', 'SERVICE', 'ORDER', 'STATE', 'PROCESSES');
+for (let r in rows)
+	print(rtrim(sprintf('%-14s %-5s %-8s %s', r.name, r.start, r.state, r.details)), '\n');
+if (name != null)
+	exit(rows[0].state in [ 'running', 'once' ] ? 0 : 1);
